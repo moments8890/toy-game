@@ -1,0 +1,166 @@
+extends CharacterBody2D
+
+# Solo-farming graybox player.
+# Movement: WASD/arrows/gamepad left stick.
+# Tools: 1=hoe, 2=seed, 3=water, 4=sickle.
+# Use tool: SPACE / left mouse click.
+# (Gold/sell deferred to ECONOMICS_DESIGN.md.)
+
+const SPEED := 180.0
+const TILE_SIZE := 32
+const SWING_DURATION := 0.32
+const STRIKE_AT := 0.5
+
+@onready var body: ColorRect = $Body
+@onready var facing_marker: ColorRect = $FacingMarker
+@onready var tool_node: Sprite2D = $Tool
+
+enum Dir { DOWN, LEFT, RIGHT, UP }
+
+const TOOLS := ["hoe", "seed", "water", "sickle"]
+const TOOL_KEYS := [KEY_1, KEY_2, KEY_3, KEY_4]
+
+# Per-tool sprite. Sprite2D is bottom-center anchored (centered=false +
+# offset Y=-28) so rotation pivots around the player's grip point.
+# Swap in real art by replacing these PNGs.
+const TOOL_TEXTURES := {
+	"hoe":    preload("res://assets/tools_graybox/tool_hoe.png"),
+	"seed":   preload("res://assets/tools_graybox/tool_seed.png"),
+	"water":  preload("res://assets/tools_graybox/tool_water.png"),
+	"sickle": preload("res://assets/tools_graybox/tool_sickle.png"),
+}
+
+var facing: Dir = Dir.DOWN
+var is_acting := false
+var current_tool := "hoe"
+var harvested := 0
+
+signal tool_changed(tool_id: String)
+signal harvest_changed(count: int)
+
+
+func _ready() -> void:
+	add_to_group("player")
+	_apply_tool_texture()
+	tool_changed.emit(current_tool)
+	harvest_changed.emit(harvested)
+	_update_facing_marker()
+
+
+func _physics_process(_delta: float) -> void:
+	for i in TOOL_KEYS.size():
+		if Input.is_key_pressed(TOOL_KEYS[i]):
+			_set_tool(TOOLS[i])
+
+	if is_acting:
+		velocity = Vector2.ZERO
+		return
+
+	var input := Vector2(
+		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
+		Input.get_action_strength("move_down") - Input.get_action_strength("move_up"),
+	)
+
+	if input.length_squared() > 0.0:
+		velocity = input.normalized() * SPEED
+		facing = _facing_from_input(input)
+		_update_facing_marker()
+	else:
+		velocity = Vector2.ZERO
+
+	move_and_slide()
+
+	if Input.is_action_just_pressed("use_tool"):
+		_swing_tool()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if is_acting: return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var click_pos := get_global_mouse_position()
+		var to_click := click_pos - global_position
+		if to_click.length_squared() < 1.0: return
+		facing = _facing_from_input(to_click)
+		_update_facing_marker()
+		_swing_tool(click_pos)
+
+
+func _facing_from_input(input: Vector2) -> Dir:
+	if abs(input.x) > abs(input.y):
+		return Dir.RIGHT if input.x > 0 else Dir.LEFT
+	return Dir.DOWN if input.y > 0 else Dir.UP
+
+
+func _facing_offset() -> Vector2:
+	match facing:
+		Dir.DOWN: return Vector2(0, 1)
+		Dir.UP: return Vector2(0, -1)
+		Dir.LEFT: return Vector2(-1, 0)
+		Dir.RIGHT: return Vector2(1, 0)
+	return Vector2.ZERO
+
+
+func _update_facing_marker() -> void:
+	var offset := Vector2.ZERO
+	var color := Color.WHITE
+	match facing:
+		Dir.DOWN:  offset = Vector2(0, 12);  color = Color(0.2, 1.0, 0.3)
+		Dir.UP:    offset = Vector2(0, -12); color = Color(0.3, 0.5, 1.0)
+		Dir.LEFT:  offset = Vector2(-12, 0); color = Color(1.0, 0.6, 0.2)
+		Dir.RIGHT: offset = Vector2(12, 0);  color = Color(1.0, 0.3, 0.3)
+	facing_marker.position = offset - facing_marker.size / 2
+	facing_marker.color = color
+
+
+func _set_tool(tool_id: String) -> void:
+	if current_tool == tool_id: return
+	current_tool = tool_id
+	_apply_tool_texture()
+	tool_changed.emit(current_tool)
+
+
+func _apply_tool_texture() -> void:
+	var tex: Texture2D = TOOL_TEXTURES.get(current_tool)
+	if tex != null:
+		tool_node.texture = tex
+
+
+func _swing_tool(target_world_pos: Variant = null) -> void:
+	is_acting = true
+	var dir := _facing_offset()
+	var base_angle := dir.angle() + PI / 2
+	var windup_angle := base_angle - PI * 0.6
+	var strike_angle := base_angle + PI * 0.25
+	var radius := 14.0
+
+	tool_node.position = dir * radius * 0.7
+	tool_node.rotation = windup_angle
+	tool_node.visible = true
+
+	var tween := create_tween()
+	tween.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tween.tween_property(tool_node, "rotation", strike_angle, SWING_DURATION)
+	tween.parallel().tween_property(tool_node, "position", dir * radius, SWING_DURATION)
+
+	await get_tree().create_timer(SWING_DURATION * STRIKE_AT).timeout
+	_apply_tool_to_tile(target_world_pos)
+
+	await tween.finished
+	tool_node.visible = false
+	is_acting = false
+
+
+func _apply_tool_to_tile(target_world_pos: Variant) -> void:
+	var farm := get_tree().get_first_node_in_group("farm")
+	if farm == null: return
+	var pos: Vector2
+	if target_world_pos is Vector2:
+		pos = target_world_pos
+	else:
+		pos = global_position + _facing_offset() * TILE_SIZE
+	var tile = farm.tile_at(pos)
+	if tile == null: return
+	if tile.use_tool(current_tool):
+		if current_tool == "sickle":
+			harvested += 1
+			harvest_changed.emit(harvested)

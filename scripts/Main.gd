@@ -1,0 +1,91 @@
+extends Node2D
+
+# Spike entry point. Solo farming, local-only, no network.
+# Drives the rain-tint overlay based on Weather.gd's intensity each frame.
+
+@onready var rain_tint: ColorRect = $RainOverlay/Tint
+@onready var weather: Node = $Weather
+
+const RAIN_TINT_COLOR := Color(0.4, 0.55, 0.85)
+const RAIN_MAX_OPACITY := 0.22
+
+# Single source of truth for map dimensions. Window (1600x896), camera
+# zoom (2x), GroundLayer paint area, and the cell-grid overlay are all
+# derived from these constants — change them here to resize the world.
+# 25 cols * 32 px * zoom 2 = 1600 wide; 14 rows * 32 px * zoom 2 = 896 tall.
+const MAP_COLS := 25
+const MAP_ROWS := 14
+const TILE_SIZE := 32
+const GRID_COLOR := Color(0, 0, 0, 0.35)
+
+# GroundLayer paints from atlas source 0 (grass). Period of 39 matches the
+# 1254 px painted mat (1254 / 32). Replace this runtime paint with editor-
+# painted cells once you want authored variation.
+const GROUND_SOURCE := 0
+const GROUND_PERIOD := 39
+
+
+func _ready() -> void:
+	print("[lmzy-godot spike] ready — solo farming graybox")
+	print("controls: WASD/arrows = move | 1/2/3/4 = hoe/seed/water/sickle | SPACE/click = use")
+	_setup_camera()
+	_paint_ground()
+	_setup_grid_overlay()
+
+
+func _paint_ground() -> void:
+	var ground: TileMapLayer = $GroundLayer
+	if ground == null:
+		return
+	for y in MAP_ROWS:
+		for x in MAP_COLS:
+			var atlas := Vector2i(posmod(x, GROUND_PERIOD), posmod(y, GROUND_PERIOD))
+			ground.set_cell(Vector2i(x, y), GROUND_SOURCE, atlas)
+
+
+func _setup_camera() -> void:
+	# Map fits the viewport exactly (by construction of MAP_COLS/MAP_ROWS),
+	# so the camera is pinned at the map midpoint. If the map ever outgrows
+	# the viewport, switch to player-follow with limits clamped here.
+	var camera: Camera2D = $Player/Camera
+	if camera == null:
+		return
+	var map_w: float = MAP_COLS * TILE_SIZE
+	var map_h: float = MAP_ROWS * TILE_SIZE
+	var view: Vector2 = get_viewport_rect().size / camera.zoom
+	if map_w <= view.x and map_h <= view.y:
+		camera.reparent(self)
+		camera.position = Vector2(map_w * 0.5, map_h * 0.5)
+	else:
+		camera.limit_left = 0
+		camera.limit_top = 0
+		camera.limit_right = int(map_w)
+		camera.limit_bottom = int(map_h)
+
+
+func _setup_grid_overlay() -> void:
+	# Grid lines for every tile boundary across the whole map. Drawn from
+	# Main (not Farm) so the overlay covers the full painted ground, not
+	# just the 12x8 farmable subset.
+	var overlay := Node2D.new()
+	overlay.z_index = 2
+	overlay.draw.connect(_draw_grid.bind(overlay))
+	add_child(overlay)
+	overlay.queue_redraw()
+
+
+func _draw_grid(c: CanvasItem) -> void:
+	var w := MAP_COLS * TILE_SIZE
+	var h := MAP_ROWS * TILE_SIZE
+	for x in range(MAP_COLS + 1):
+		var px := x * TILE_SIZE
+		c.draw_line(Vector2(px, 0), Vector2(px, h), GRID_COLOR, 1.0)
+	for y in range(MAP_ROWS + 1):
+		var py := y * TILE_SIZE
+		c.draw_line(Vector2(0, py), Vector2(w, py), GRID_COLOR, 1.0)
+
+
+func _process(_delta: float) -> void:
+	# Drive overlay opacity from Weather intensity (0..1).
+	var i: float = weather.rain_intensity() if weather and weather.has_method("rain_intensity") else 0.0
+	rain_tint.color = Color(RAIN_TINT_COLOR.r, RAIN_TINT_COLOR.g, RAIN_TINT_COLOR.b, i * RAIN_MAX_OPACITY)

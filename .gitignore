@@ -1,0 +1,19 @@
+# Godot 4+ specific ignores
+.godot/
+.import/
+
+# macOS
+.DS_Store
+
+# Editor
+.vscode/
+.idea/
+
+# Built exports
+export/
+builds/
+*.zip
+
+# Local secrets
+*.env
+.env.local
