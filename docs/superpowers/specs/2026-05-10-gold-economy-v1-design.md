@@ -53,12 +53,12 @@ func try_spend_gold(amount: int) -> bool:
 
 The `sell_price` field already exists on `ItemDef`. Populate the four current items:
 
-| Item     | sell_price |
-|----------|------------|
-| rock     | 2          |
-| iron     | 8          |
-| copper   | 12         |
-| crop     | 5          |
+| Item        | sell_price |
+|-------------|------------|
+| rock        | 2          |
+| iron_ore    | 8          |
+| copper_ore  | 12         |
+| crop        | 5          |
 
 These are wireframe values. Real balance lives in the eventual `ECONOMICS_DESIGN.md`. Setting them as a Tuning override would be premature — `ItemDef.tres` is already designer-authorable per file.
 
@@ -121,7 +121,7 @@ Six new lambda tests, distributed across two test sections:
 1. **`Stats.earn_gold credits and emits gold_changed`** — capture the signal payload, assert `gold == amount` after one earn, signal fired with correct value.
 2. **`Stats.earn_gold ignores zero/negative amounts`** — verify `gold` unchanged and signal NOT emitted on `earn_gold(0)` and `earn_gold(-5)`.
 3. **`Stats.try_spend_gold succeeds when affordable, fails when not`** — earn 100, spend 30 → returns true and gold=70; spend 200 → returns false and gold=70 (no mutation).
-4. **`Player.sell_inventory_for_gold converts sellable items to gold and clears stacks`** — seed inventory with `{rock: 3, iron: 2}` and matching ItemDef sell_prices, call sell, assert `Stats.gold == 3*2 + 2*8 = 22` and inventory entries are `0`.
+4. **`Player.sell_inventory_for_gold converts sellable items to gold and clears stacks`** — seed inventory with `{rock: 3, iron_ore: 2}` and matching ItemDef sell_prices, call sell, assert `Stats.gold == 3*2 + 2*8 = 22` and inventory entries are `0`.
 5. **`Player.sell_inventory_for_gold leaves items with sell_price=0 untouched`** — set up a temp ItemDef with `sell_price=0`, seed inventory, call sell, assert that item's stack remains and gold unchanged.
 
 ### `_run_character_sheet_tests` (existing section)
@@ -164,5 +164,5 @@ The new `SellBtn` honors the same rules as the existing held-row buttons (UseBtn
 - `scripts/CharacterSheet.gd` — drop `STUB_GOLD`, add gold signal handler + connect+seed in `_ready`
 - `scenes/HUD.tscn` — new SellBtn node in HeldRow
 - `project.godot` — `bulk_sell` input action (KEY_G)
-- `assets/items/rock.tres`, `iron.tres`, `copper.tres`, `crop.tres` — sell_price values
+- `assets/items/rock.tres`, `iron_ore.tres`, `copper_ore.tres`, `crop.tres` — sell_price values
 - `tests/run_tests.gd` — `_run_economy_tests()` (3 tests) + 2 sell tests + 1 character-sheet test
