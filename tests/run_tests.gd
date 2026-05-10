@@ -980,24 +980,24 @@ func _run_energy_tests() -> void:
 		Stats.energy = Tuning.energy_cost_shovel
 
 		var t1 = _new_tile()
-		var first := t1.use_tool("shovel", 0)
-		var energy_after_first := Stats.energy
+		var first: bool = t1.use_tool("shovel", 0)
+		var energy_after_first: int = Stats.energy
 		var state_after_first = t1.state
 
 		# Need a fresh tile because the first one is now in HOLE state and
 		# shovel on HOLE no-ops (would mask the energy gate).
 		var t2 = _new_tile()
-		var blocked := t2.use_tool("shovel", 0)
-		var energy_after_blocked := Stats.energy
+		var blocked: bool = t2.use_tool("shovel", 0)
+		var energy_after_blocked: int = Stats.energy
 		var state_blocked = t2.state
 
 		var ate: bool = p.eat_one_food()
-		var energy_after_eat := Stats.energy
+		var energy_after_eat: int = Stats.energy
 		var crop_after_eat: int = p.inventory.get("crop", 0)
 
 		# After eating, energy should cover at least one more shovel swing.
-		var third := t2.use_tool("shovel", 0)
-		var energy_after_third := Stats.energy
+		var third: bool = t2.use_tool("shovel", 0)
+		var energy_after_third: int = Stats.energy
 		var state_after_third = t2.state
 
 		t1.queue_free(); t2.queue_free(); p.queue_free()

@@ -27,6 +27,12 @@ var farm: Node2D
 var mining_field: Node2D
 var step_n := 0
 
+# Set this env var to skip the manual ENTER prompt and auto-run the demo
+# (used by background CI verification + the run-all-demos.sh chain).
+const AUTOSTART_ENV := "LMZY_DEMO_AUTOSTART"
+
+signal _start_pressed
+
 @onready var status_label: Label = $StatusLayer/Panel/StatusLabel
 @onready var step_label: Label = $StatusLayer/Panel/StepLabel
 
@@ -47,8 +53,24 @@ func _ready() -> void:
 		_set_status("ERROR: Player/Farm not found in Main.tscn")
 		return
 
-	await _wait(1.0)
+	if OS.has_environment(AUTOSTART_ENV):
+		await _wait(1.0)
+	else:
+		_set_status("=== ready — press ENTER to start the demo ===")
+		_set_step("(waiting for input — auto-start with LMZY_DEMO_AUTOSTART=1)")
+		await _start_pressed
+		# Reset step counter so the actual demo starts at "step 1".
+		step_n = 0
 	_run_demo()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Only listens before _run_demo() begins; after that, the player owns
+	# input. ENTER kicks off the scenarios — chosen because Player.gd
+	# uses SPACE for use_tool and ENTER is otherwise unbound.
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
+			_start_pressed.emit()
 
 
 # Demo-time Tuning overrides — production game keeps the 60s defaults.
