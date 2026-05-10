@@ -18,8 +18,8 @@ const TileScene := preload("res://scenes/MiningTile.tscn")
 # Weights must sum to 1.0; rolling outside lands on the last bucket.
 const DROP_TABLE := {
 	"rock": 0.7,
-	"iron": 0.2,
-	"copper": 0.1,
+	"iron_ore": 0.2,
+	"copper_ore": 0.1,
 }
 
 # RNG for drop rolls. Seedable for deterministic tests; left default in
@@ -51,9 +51,9 @@ func tile_at(world_pos: Vector2) -> Node:
 	return tiles[ty][tx]
 
 
-# Sample the drop table once. Returns "rock"/"iron"/"copper" weighted by
-# DROP_TABLE. Bounded loop — even if weights drift slightly off 1.0, the
-# last key always catches.
+# Sample the drop table once. Returns "rock"/"iron_ore"/"copper_ore"
+# weighted by DROP_TABLE. Bounded loop — even if weights drift slightly
+# off 1.0, the last key always catches.
 func roll_drop() -> String:
 	var roll = rng.randf()
 	var cumulative := 0.0

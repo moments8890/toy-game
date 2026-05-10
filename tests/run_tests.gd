@@ -361,7 +361,7 @@ func _run_mining_tests() -> void:
 		return ""
 	)
 
-	_run("spawned drop's item id is one of rock/iron/copper", func():
+	_run("spawned drop's item id is one of rock/iron_ore/copper_ore", func():
 		var f = _new_field()
 		var t = f.tiles[0][0]
 		t.use_tool("pickaxe")
@@ -371,7 +371,7 @@ func _run_mining_tests() -> void:
 			id = drops[0].item_def.id
 		for d in drops: d.queue_free()
 		f.queue_free()
-		if not (id in ["rock", "iron", "copper"]):
+		if not (id in ["rock", "iron_ore", "copper_ore"]):
 			return "drop item id %s not in expected set" % id
 		return ""
 	)
@@ -425,13 +425,13 @@ func _run_mining_tests() -> void:
 		var total := 1000
 		for _i in range(total):
 			t.use_tool("pickaxe")
-		var counts := {"rock": 0, "iron": 0, "copper": 0}
+		var counts := {"rock": 0, "iron_ore": 0, "copper_ore": 0}
 		for d in get_tree().get_nodes_in_group("drop"):
 			if d.item_def != null:
 				counts[d.item_def.id] = counts.get(d.item_def.id, 0) + 1
 			d.queue_free()
 		f.queue_free()
-		var checks := [["rock", 0.7, 0.15], ["iron", 0.2, 0.15], ["copper", 0.1, 0.15]]
+		var checks := [["rock", 0.7, 0.15], ["iron_ore", 0.2, 0.15], ["copper_ore", 0.1, 0.15]]
 		for c in checks:
 			var ore_id: String = c[0]
 			var expected_pct: float = c[1]
@@ -564,9 +564,9 @@ func _run_drop_tests() -> void:
 
 	_run("Drop with matching owner_id (non-zero) accepts pickup", func():
 		var p = _new_player(7)
-		var d: Drop = DropSystem.spawn("iron", Vector2(0, 0), 7)
+		var d: Drop = DropSystem.spawn("iron_ore", Vector2(0, 0), 7)
 		d._on_body_entered(p)
-		var count: int = p.inventory.get("iron", 0)
+		var count: int = p.inventory.get("iron_ore", 0)
 		p.queue_free()
 		if count != 1: return "MP-style owner-matched pickup failed: count=%d" % count
 		return ""

@@ -39,9 +39,9 @@ var current_tool := "shovel"
 # When MP returns, this gets set per-player at join time.
 var player_id: int = 0
 # Unified inventory bag — every item type credited via Drop.pickup() lands
-# here. Per DROP_SYSTEM.md §2: keys are item ids ("rock", "iron", "copper",
-# "crop", future "wood" etc.); values are stack counts. Replaces the old
-# per-system `ore` dict + `harvested` int.
+# here. Per DROP_SYSTEM.md §2: keys are item ids ("rock", "iron_ore",
+# "copper_ore", "crop", future "wood" etc.); values are stack counts.
+# Replaces the old per-system `ore` dict + `harvested` int.
 var inventory: Dictionary = {}
 # World position of the active swing's target. Set when _swing_tool starts,
 # read by Main.gd's reticle so the highlight tracks the exact cell the
@@ -63,7 +63,7 @@ func _ready() -> void:
 	tool_changed.emit(current_tool)
 	# Pre-emit zero counts for the items the HUD displays so the labels
 	# render correct on first frame instead of empty.
-	for item_id in ["rock", "iron", "copper", "crop"]:
+	for item_id in ["rock", "iron_ore", "copper_ore", "crop"]:
 		inventory[item_id] = 0
 		inventory_changed.emit(item_id, 0)
 	_update_facing_marker()

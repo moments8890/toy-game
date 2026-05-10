@@ -8,8 +8,8 @@ class_name ItemDef extends Resource
 # Drops carry an ItemDef reference, not just a string id. HUD, inventory
 # UI, shops, and crafting all read from the same fields.
 
-@export var id: String                       # "rock", "iron", "radish", ...
-@export var display_name: String             # "Rock", "Iron Ore", "Radish"
+@export var id: String                       # "rock", "iron_ore", "copper_ore", "crop", ...
+@export var display_name: String             # "Rock", "Iron Ore", "Copper Ore", "Crop"
 @export var sprite: Texture2D                # 16x16 drop sprite
 @export var category: String = "misc"        # "ore", "crop", "wood", ...
 @export var stack_size: int = 999            # max stack in inventory

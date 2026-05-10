@@ -56,7 +56,7 @@ const TOOL_TEXTURES := {
 # the bag-upgrade flow when it lands. Bindings are mutable so BagSlot.gd
 # drag/drop can rebind items between slots. When a save system exists,
 # this moves to a per-player Array persisted to disk.
-var BAG_BINDINGS: Array[String] = ["rock", "iron", "copper", "crop", "", "", "", "", "", "", "", "", "", "", "", ""]
+var BAG_BINDINGS: Array[String] = ["rock", "iron_ore", "copper_ore", "crop", "", "", "", "", "", "", "", "", "", "", "", ""]
 const BAG_SLOT_COUNT := 16
 const BAG_UNLOCKED := 10  # slots 0..BAG_UNLOCKED-1 accept items; the rest are locked
 const LOG_CAP := 50  # max lines kept per channel; oldest trimmed first

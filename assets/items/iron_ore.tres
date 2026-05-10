@@ -5,7 +5,7 @@
 
 [resource]
 script = ExtResource("1")
-id = "iron"
+id = "iron_ore"
 display_name = "Iron Ore"
 sprite = ExtResource("2")
 category = "ore"
