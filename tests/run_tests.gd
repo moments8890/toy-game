@@ -1091,3 +1091,38 @@ func _run_character_sheet_tests() -> void:
 		if title != "—": return "title stub: expected '—', got '%s'" % title
 		return ""
 	)
+
+	_run("CharacterSheet skill grid has 6 rows showing stub Lv 0 / 0%", func():
+		var sheet = CharacterSheetScene.instantiate()
+		add_child(sheet)
+		var grid: GridContainer = sheet.get_node("Panel/VB/SkillsGrid")
+		var row_count: int = grid.get_child_count()
+		var error := ""
+		# Verify each row matches the SKILLS const it was configured from.
+		var skills: Array = sheet.SKILLS
+		for i in skills.size():
+			if i >= grid.get_child_count():
+				error = "row %d missing" % i
+				break
+			var row: Node = grid.get_child(i)
+			var name_text: String = row.get_node("Name").text
+			var glyph_text: String = row.get_node("Glyph").text
+			var level_text: String = row.get_node("LevelLabel").text
+			var bar_value: float = row.get_node("Bar").value
+			if name_text != skills[i]["name"]:
+				error = "row %d name: expected '%s', got '%s'" % [i, skills[i]["name"], name_text]
+				break
+			if glyph_text != skills[i]["glyph"]:
+				error = "row %d glyph: expected '%s', got '%s'" % [i, skills[i]["glyph"], glyph_text]
+				break
+			if level_text != "Lv 0":
+				error = "row %d level: expected 'Lv 0', got '%s'" % [i, level_text]
+				break
+			if bar_value != 0.0:
+				error = "row %d bar: expected 0.0, got %f" % [i, bar_value]
+				break
+		sheet.queue_free()
+		if error != "": return error
+		if row_count != 6: return "expected 6 skill rows, got %d" % row_count
+		return ""
+	)

@@ -28,17 +28,21 @@ const SKILLS := [
 	{"id": "building",   "glyph": "⌂", "name": "建设"},
 ]
 
+const SkillRowScene := preload("res://scenes/SkillRow.tscn")
+
 @onready var nickname_value: Label = $Panel/VB/IdentityHB/IdentityVB/NicknameRow/Value
 @onready var level_value: Label = $Panel/VB/IdentityHB/IdentityVB/LevelExpRow/LevelBadge/L
 @onready var exp_bar: ProgressBar = $Panel/VB/IdentityHB/IdentityVB/LevelExpRow/ExpBar
 @onready var exp_value: Label = $Panel/VB/IdentityHB/IdentityVB/LevelExpRow/ExpValue
 @onready var gold_value: Label = $Panel/VB/IdentityHB/IdentityVB/GoldRow/Value
 @onready var title_value: Label = $Panel/VB/IdentityHB/IdentityVB/TitleRow/Value
+@onready var skills_grid: GridContainer = $Panel/VB/SkillsGrid
 
 
 func _ready() -> void:
 	visible = false
 	_render_stubs()
+	_populate_skills()
 
 
 func toggle() -> void:
@@ -53,3 +57,11 @@ func _render_stubs() -> void:
 	exp_value.text = "%d/%d" % [STUB_EXP, STUB_EXP_MAX]
 	gold_value.text = "%dg" % STUB_GOLD
 	title_value.text = STUB_TITLE
+
+
+func _populate_skills() -> void:
+	for skill in SKILLS:
+		var row: SkillRow = SkillRowScene.instantiate()
+		skills_grid.add_child(row)
+		# Stub: every skill at Lv 0 / 0% until a Skills autoload lands.
+		row.configure(skill["id"], skill["glyph"], skill["name"], 0, 0.0)
