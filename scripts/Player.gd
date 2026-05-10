@@ -36,11 +36,19 @@ var facing: Dir = Dir.DOWN
 var is_acting := false
 var current_tool := "shovel"
 var harvested := 0
-var stone := 0
+# Ore inventory — populated by mining tile drops. Per MINING_DESIGN.md §2,
+# v1 spike has one mixed vein dropping rock/iron/copper at 70/20/10.
+var ore := {"rock": 0, "iron": 0, "copper": 0}
+# World position of the active swing's target. Set when _swing_tool starts,
+# read by Main.gd's reticle so the highlight tracks the exact cell the
+# strike will hit (whether faced or clicked). Only meaningful while
+# is_acting; ignore otherwise.
+var action_target_pos: Vector2 = Vector2.ZERO
 
 signal tool_changed(tool_id: String)
 signal harvest_changed(count: int)
-signal stone_changed(count: int)
+# Fired when any ore counter increments. ore_id is "rock"/"iron"/"copper".
+signal ore_changed(ore_id: String, count: int)
 
 
 func _ready() -> void:
@@ -48,7 +56,8 @@ func _ready() -> void:
 	_apply_tool_texture()
 	tool_changed.emit(current_tool)
 	harvest_changed.emit(harvested)
-	stone_changed.emit(stone)
+	for ore_id in ore.keys():
+		ore_changed.emit(ore_id, ore[ore_id])
 	_update_facing_marker()
 
 
@@ -133,6 +142,12 @@ func _apply_tool_texture() -> void:
 func _swing_tool(target_world_pos: Variant = null) -> void:
 	is_acting = true
 	var dir := _facing_offset()
+	# Resolve the strike target up-front so the reticle and the eventual
+	# _apply_tool_to_target call agree on which cell is being hit.
+	if target_world_pos is Vector2:
+		action_target_pos = target_world_pos
+	else:
+		action_target_pos = global_position + dir * TILE_SIZE
 	var base_angle := dir.angle() + PI / 2
 	var windup_angle := base_angle - PI * 0.6
 	var strike_angle := base_angle + PI * 0.25
@@ -148,7 +163,7 @@ func _swing_tool(target_world_pos: Variant = null) -> void:
 	tween.parallel().tween_property(tool_node, "position", dir * radius, SWING_DURATION)
 
 	await get_tree().create_timer(SWING_DURATION * STRIKE_AT).timeout
-	_apply_tool_to_target(target_world_pos)
+	_apply_tool_to_target(action_target_pos)
 
 	await tween.finished
 	tool_node.visible = false
@@ -156,9 +171,9 @@ func _swing_tool(target_world_pos: Variant = null) -> void:
 
 
 # Resolve the strike's target world position, then dispatch to the right
-# system. Pickaxe targets rocks (Quarry); other tools target farm tiles.
-# A miss in the primary system falls through to the other so a stray
-# click on the wrong cell is silently a no-op rather than a crash.
+# system. Pickaxe targets mining tiles (vein terrain); other tools target
+# farm tiles. Each system silently no-ops if the target is outside its
+# region, so a stray click on the wrong terrain is harmless.
 func _apply_tool_to_target(target_world_pos: Variant) -> void:
 	var pos: Vector2
 	if target_world_pos is Vector2:
@@ -167,23 +182,23 @@ func _apply_tool_to_target(target_world_pos: Variant) -> void:
 		pos = global_position + _facing_offset() * TILE_SIZE
 
 	if current_tool == "pickaxe":
-		_apply_to_rock(pos)
+		_apply_to_mining_tile(pos)
 	else:
-		_apply_to_tile(pos)
+		_apply_to_farm_tile(pos)
 
 
-func _apply_to_rock(world_pos: Vector2) -> void:
-	var quarry := get_tree().get_first_node_in_group("quarry")
-	if quarry == null: return
-	var rock = quarry.rock_at(world_pos)
-	if rock == null: return
-	if rock.use_tool(current_tool):
-		# use_tool returns true ONLY on the breaking strike — credit the drop
-		stone += 1
-		stone_changed.emit(stone)
+func _apply_to_mining_tile(world_pos: Vector2) -> void:
+	var field := get_tree().get_first_node_in_group("mining_field")
+	if field == null: return
+	var tile = field.tile_at(world_pos)
+	if tile == null: return
+	var drop: String = tile.use_tool(current_tool)
+	if drop == "": return
+	ore[drop] = ore.get(drop, 0) + 1
+	ore_changed.emit(drop, ore[drop])
 
 
-func _apply_to_tile(world_pos: Vector2) -> void:
+func _apply_to_farm_tile(world_pos: Vector2) -> void:
 	var farm := get_tree().get_first_node_in_group("farm")
 	if farm == null: return
 	var tile = farm.tile_at(world_pos)

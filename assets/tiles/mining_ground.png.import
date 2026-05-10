@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dkd6ovu7qhafp"
-path="res://.godot/imported/rock_intact.png-a04733d2b190763d639c9c3e6a79de1b.ctex"
+uid="uid://bg51esb50eh7g"
+path="res://.godot/imported/mining_ground.png-de7c23d79cb7aab519de15f527eb63fe.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tiles/rock_intact.png"
-dest_files=["res://.godot/imported/rock_intact.png-a04733d2b190763d639c9c3e6a79de1b.ctex"]
+source_file="res://assets/tiles/mining_ground.png"
+dest_files=["res://.godot/imported/mining_ground.png-de7c23d79cb7aab519de15f527eb63fe.ctex"]
 
 [params]
 

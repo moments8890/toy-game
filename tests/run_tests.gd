@@ -10,11 +10,12 @@ extends Node
 # Tests get a fresh tile/rock instance per case (no shared state).
 
 const FarmTileScene = preload("res://scenes/FarmTile.tscn")
-const OreRockScene = preload("res://scenes/OreRock.tscn")
+const MiningFieldScene = preload("res://scenes/MiningField.tscn")
 
 # Pull constants from the scripts so tests stay in sync if those change.
 const FarmTileGd = preload("res://scripts/FarmTile.gd")
-const OreRockGd = preload("res://scripts/OreRock.gd")
+const MiningFieldGd = preload("res://scripts/MiningField.gd")
+const MiningTileGd = preload("res://scripts/MiningTile.gd")
 
 var passed := 0
 var failed := 0
@@ -54,10 +55,13 @@ func _new_tile() -> Node:
 	return t
 
 
-func _new_rock() -> Node:
-	var r = OreRockScene.instantiate()
-	add_child(r)
-	return r
+func _new_field(seed_value: int = 12345) -> Node:
+	# Fresh MiningField with its own seeded RNG so distribution tests are
+	# deterministic. Returns the field; tiles are accessed via field.tiles[y][x].
+	var f = MiningFieldScene.instantiate()
+	add_child(f)
+	f.rng.seed = seed_value
+	return f
 
 
 func _run(name: String, fn: Callable) -> void:
@@ -310,118 +314,129 @@ func _run_rain_tests() -> void:
 	)
 
 
-# ── Mining tests (OreRock state machine + respawn) ───────────────────
+# ── Mining tests (terrain veins, drop tables, no depletion) ──────────
 
 func _run_mining_tests() -> void:
 	print()
 	print("[mining]")
 
-	_run("pickaxe on INTACT increments hit_count without breaking (1st hit)", func():
-		var r = _new_rock()
-		var broke = r.use_tool("pickaxe")
-		var hits = r.hit_count
-		var s = r.state
-		r.queue_free()
-		if broke: return "rock broke too early on hit 1"
-		if hits != 1: return "expected hit_count=1, got %d" % hits
-		if s != OreRockGd.State.INTACT: return "expected INTACT, got %d" % s
+	_run("pickaxe on a mining tile returns a non-empty drop", func():
+		var f = _new_field()
+		var t = f.tiles[0][0]
+		var drop: String = t.use_tool("pickaxe")
+		f.queue_free()
+		if drop == "": return "expected non-empty drop, got empty"
 		return ""
 	)
 
-	_run("pickaxe HITS_TO_BREAK strikes transitions INTACT → DEPLETED", func():
-		var r = _new_rock()
-		var broke_on := -1
-		for i in range(r.HITS_TO_BREAK):
-			if r.use_tool("pickaxe"):
-				broke_on = i + 1
-				break
-		var s = r.state
-		r.queue_free()
-		if broke_on != r.HITS_TO_BREAK: return "expected break on hit %d, broke on %d" % [r.HITS_TO_BREAK, broke_on]
-		if s != OreRockGd.State.DEPLETED: return "expected DEPLETED, got %d" % s
+	_run("drop is one of rock/iron/copper", func():
+		var f = _new_field()
+		var t = f.tiles[0][0]
+		var drop: String = t.use_tool("pickaxe")
+		f.queue_free()
+		if not (drop in ["rock", "iron", "copper"]):
+			return "drop %s not in expected set" % drop
 		return ""
 	)
 
-	_run("only the breaking strike returns true (drop credit signal)", func():
-		var r = _new_rock()
-		var truthy_hits := 0
-		for _i in range(r.HITS_TO_BREAK):
-			if r.use_tool("pickaxe"):
-				truthy_hits += 1
-		r.queue_free()
-		if truthy_hits != 1: return "expected exactly 1 break-strike, got %d" % truthy_hits
-		return ""
-	)
-
-	_run("pickaxe on DEPLETED is no-op (returns false)", func():
-		var r = _new_rock()
-		for _i in range(r.HITS_TO_BREAK):
-			r.use_tool("pickaxe")
-		var ok = r.use_tool("pickaxe")
-		r.queue_free()
-		return "" if not ok else "pickaxe should not act on DEPLETED"
-	)
-
-	_run("non-pickaxe tools are no-ops on INTACT rock", func():
-		var r = _new_rock()
-		var any = false
+	_run("non-pickaxe tools are no-ops on mining tile (return empty)", func():
+		var f = _new_field()
+		var t = f.tiles[0][0]
+		var any_drop := false
 		for tool_id in ["shovel", "seed", "water", "sickle"]:
-			if r.use_tool(tool_id):
-				any = true
-		var hits = r.hit_count
-		r.queue_free()
-		if any: return "non-pickaxe tool returned true"
-		if hits != 0: return "non-pickaxe tool incremented hit_count to %d" % hits
+			if t.use_tool(tool_id) != "":
+				any_drop = true
+		f.queue_free()
+		if any_drop: return "non-pickaxe tool returned a drop"
 		return ""
 	)
 
-	_run("DEPLETED rock respawns to INTACT after RESPAWN_TIME", func():
-		var r = _new_rock()
-		for _i in range(r.HITS_TO_BREAK):
-			r.use_tool("pickaxe")
-		# Just before threshold: still depleted
-		_advance(r, r.RESPAWN_TIME - 1.0, 1.0)
-		var pre = r.state
-		# Cross the threshold
-		_advance(r, 1.5, 0.1)
-		var post = r.state
-		var hits = r.hit_count
-		r.queue_free()
-		if pre != OreRockGd.State.DEPLETED: return "respawned too early, state=%d" % pre
-		if post != OreRockGd.State.INTACT: return "did not respawn at threshold, state=%d" % post
-		if hits != 0: return "hit_count not reset on respawn, got %d" % hits
+	_run("can_use_tool true only for pickaxe", func():
+		var f = _new_field()
+		var t = f.tiles[0][0]
+		var pickaxe_ok = t.can_use_tool("pickaxe")
+		var shovel_ok = t.can_use_tool("shovel")
+		var sickle_ok = t.can_use_tool("sickle")
+		f.queue_free()
+		if not pickaxe_ok: return "pickaxe should be actionable on mining tile"
+		if shovel_ok: return "shovel should NOT be actionable on mining tile"
+		if sickle_ok: return "sickle should NOT be actionable on mining tile"
 		return ""
 	)
 
-	_run("respawned rock can be mined again", func():
-		var r = _new_rock()
-		# Break it once
-		for _i in range(r.HITS_TO_BREAK):
-			r.use_tool("pickaxe")
-		# Respawn
-		_advance(r, r.RESPAWN_TIME + 0.5, 1.0)
-		# Mine again
-		var broke_on := -1
-		for i in range(r.HITS_TO_BREAK):
-			if r.use_tool("pickaxe"):
-				broke_on = i + 1
-				break
-		r.queue_free()
-		if broke_on != r.HITS_TO_BREAK: return "second mining cycle broke on %d, expected %d" % [broke_on, r.HITS_TO_BREAK]
+	_run("mining tile does not deplete — 200 swings all return drops", func():
+		var f = _new_field()
+		var t = f.tiles[0][0]
+		var empty_drops := 0
+		for _i in range(200):
+			if t.use_tool("pickaxe") == "":
+				empty_drops += 1
+		f.queue_free()
+		if empty_drops > 0: return "%d empty drops in 200 swings — tile depleted" % empty_drops
 		return ""
 	)
 
-	_run("can_use_tool reports INTACT-only actionable for pickaxe", func():
-		var r = _new_rock()
-		var intact_ok = r.can_use_tool("pickaxe")
-		# Deplete
-		for _i in range(r.HITS_TO_BREAK):
-			r.use_tool("pickaxe")
-		var depleted_ok = r.can_use_tool("pickaxe")
-		var wrong_tool = r.can_use_tool("shovel")
-		r.queue_free()
-		if not intact_ok: return "INTACT rock should be actionable for pickaxe"
-		if depleted_ok: return "DEPLETED rock should NOT be actionable for pickaxe"
-		if wrong_tool: return "INTACT rock should NOT be actionable for shovel"
+	_run("drop distribution roughly matches DROP_TABLE over 2000 swings", func():
+		var f = _new_field(98765)  # fixed seed for determinism
+		var t = f.tiles[0][0]
+		var counts := {"rock": 0, "iron": 0, "copper": 0}
+		var total := 2000
+		for _i in range(total):
+			var d: String = t.use_tool("pickaxe")
+			counts[d] = counts.get(d, 0) + 1
+		f.queue_free()
+		# Expected: rock 1400, iron 400, copper 200. Allow ±15% slack on each.
+		var checks := [
+			["rock", 0.7, 0.15],
+			["iron", 0.2, 0.15],
+			["copper", 0.1, 0.15],
+		]
+		for c in checks:
+			var ore_id: String = c[0]
+			var expected_pct: float = c[1]
+			var slack: float = c[2]
+			var actual_pct: float = float(counts[ore_id]) / float(total)
+			if abs(actual_pct - expected_pct) > slack:
+				return "%s pct %.3f outside expected %.3f ± %.3f" % [ore_id, actual_pct, expected_pct, slack]
+		return ""
+	)
+
+	_run("tile_at returns null outside field bounds", func():
+		var f = _new_field()
+		var outside = f.tile_at(Vector2(-50, -50))
+		var also_outside = f.tile_at(Vector2(f.COLS * f.TILE_SIZE + 50, 0))
+		f.queue_free()
+		if outside != null: return "expected null for negative pos, got tile"
+		if also_outside != null: return "expected null for past-edge pos, got tile"
+		return ""
+	)
+
+	_run("tile_at returns the right tile inside bounds", func():
+		var f = _new_field()
+		var hit = f.tile_at(Vector2(f.TILE_SIZE * 1 + 5, f.TILE_SIZE * 2 + 5))
+		var expected = f.tiles[2][1]
+		f.queue_free()
+		if hit != expected: return "tile_at returned wrong tile"
+		return ""
+	)
+
+	_run("two different tiles in the same vein share the drop table", func():
+		# Both tiles delegate roll_drop to the same MiningField.rng — given
+		# the same seed and call sequence, we expect consistent draws across
+		# tiles. Confirms the vein-level drop table model.
+		var f = _new_field(31415)
+		var t_a = f.tiles[0][0]
+		var t_b = f.tiles[1][2]
+		# Even though the swings come from different tiles, both go through
+		# the same RNG, so over many swings the totals still match the table.
+		var counts := {"rock": 0, "iron": 0, "copper": 0}
+		for i in range(200):
+			var t = t_a if i % 2 == 0 else t_b
+			var d: String = t.use_tool("pickaxe")
+			counts[d] = counts.get(d, 0) + 1
+		f.queue_free()
+		# Lighter check — just that all three came up at least once.
+		if counts["rock"] == 0 or counts["iron"] == 0 or counts["copper"] == 0:
+			return "expected all three ore types over 200 swings, got %s" % counts
 		return ""
 	)

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://0mvlf62smsip"
-path="res://.godot/imported/rock_cracked_1.png-7252c79866b45f7c8bcb60852c77a0ca.ctex"
+uid="uid://8o4wchigcn1g"
+path="res://.godot/imported/ore_copper.png-80f2a70399eb086321cea6af380d598e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tiles/rock_cracked_1.png"
-dest_files=["res://.godot/imported/rock_cracked_1.png-7252c79866b45f7c8bcb60852c77a0ca.ctex"]
+source_file="res://assets/tiles/ore_copper.png"
+dest_files=["res://.godot/imported/ore_copper.png-80f2a70399eb086321cea6af380d598e.ctex"]
 
 [params]
 

@@ -24,9 +24,11 @@ const GRID_COLOR := Color(0, 0, 0, 0.35)
 const GROUND_SOURCE := 0
 const GROUND_PERIOD := 39
 
-# Reticle: 32x32 outline drawn on the tile the player is about to act on
-# (i.e. the tile one TILE_SIZE step in their facing direction). Hidden
-# when that tile sits outside the farm area.
+# Reticle: 32x32 outline drawn on the cell a tool strike is hitting.
+# Only visible while the player is mid-swing (player.is_acting); hidden
+# at all other times so it doesn't read as a persistent UI element.
+# Reads player.action_target_pos so SPACE-faced and click-targeted swings
+# both highlight the actual struck cell.
 const RETICLE_COLOR := Color(1, 1, 1, 0.9)
 const RETICLE_WIDTH := 2.0
 
@@ -111,20 +113,20 @@ func _update_reticle() -> void:
 	if reticle == null:
 		return
 	var player := get_tree().get_first_node_in_group("player")
-	if player == null:
+	if player == null or not player.is_acting:
 		reticle.visible = false
 		return
-	var target: Vector2 = player.global_position + player._facing_offset() * TILE_SIZE
+	var target: Vector2 = player.action_target_pos
 
-	# Pickaxe targets rocks; other tools target farm tiles. Highlight only
-	# the cell that the current tool can actually act on.
+	# Pickaxe targets mining-vein terrain; other tools target farm tiles.
+	# Highlight only the cell that the current tool can actually act on.
 	if player.current_tool == "pickaxe":
-		var quarry := get_tree().get_first_node_in_group("quarry")
-		var rock = quarry.rock_at(target) if quarry != null else null
-		var actionable: bool = rock != null and rock.has_method("can_use_tool") and rock.can_use_tool(player.current_tool)
+		var field := get_tree().get_first_node_in_group("mining_field")
+		var mining_tile = field.tile_at(target) if field != null else null
+		var actionable: bool = mining_tile != null and mining_tile.has_method("can_use_tool") and mining_tile.can_use_tool(player.current_tool)
 		reticle.visible = actionable
 		if actionable:
-			reticle.position = rock.global_position - Vector2(TILE_SIZE, TILE_SIZE) * 0.5
+			reticle.position = mining_tile.global_position
 		return
 
 	var farm := get_tree().get_first_node_in_group("farm")

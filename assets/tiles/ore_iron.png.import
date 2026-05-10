@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://csx5o8kv0wqv"
-path="res://.godot/imported/rock_depleted.png-09876d350e4def4bdb84f91c24d7bc77.ctex"
+uid="uid://b6c544khdfvq8"
+path="res://.godot/imported/ore_iron.png-11467285c28530ed011f47afde1d1c5f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tiles/rock_depleted.png"
-dest_files=["res://.godot/imported/rock_depleted.png-09876d350e4def4bdb84f91c24d7bc77.ctex"]
+source_file="res://assets/tiles/ore_iron.png"
+dest_files=["res://.godot/imported/ore_iron.png-11467285c28530ed011f47afde1d1c5f.ctex"]
 
 [params]
 

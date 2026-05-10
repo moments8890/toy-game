@@ -6,7 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/HUD.tscn" id="4"]
 [ext_resource type="Script" uid="uid://dlqdxgg86e04w" path="res://scripts/Weather.gd" id="5"]
 [ext_resource type="TileSet" uid="uid://dv42fow1j1f2n" path="res://assets/tiles/farm_tileset.tres" id="6_tileset"]
-[ext_resource type="PackedScene" path="res://scenes/Quarry.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://scenes/MiningField.tscn" id="7"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1")
@@ -25,8 +25,8 @@ tile_set = ExtResource("6_tileset")
 [node name="Farm" parent="." instance=ExtResource("3")]
 position = Vector2(192, 96)
 
-[node name="Quarry" parent="." instance=ExtResource("7")]
-position = Vector2(192, 96)
+[node name="MiningField" parent="." instance=ExtResource("7")]
+position = Vector2(608, 160)
 
 [node name="Player" parent="." instance=ExtResource("2")]
 position = Vector2(384, 224)

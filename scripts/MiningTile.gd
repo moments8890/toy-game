@@ -1,0 +1,84 @@
+extends Node2D
+
+# Mining tile — inert mineable terrain (the mining counterpart to FarmTile).
+# No state machine, no decay, no respawn. Just terrain that yields a drop
+# when struck with a pickaxe. Closed-loop spec lives in MINING_DESIGN.md §2.
+#
+# A vein is a region of these tiles that share one drop table. The drop
+# table is owned at the field (vein) level, not per tile, since v1's spike
+# has one mixed vein type. To get the drop, the tile delegates up to its
+# parent MiningField.
+
+const TILE_SIZE := 32
+
+var _ground_tex: Texture2D = preload("res://assets/tiles/mining_ground.png")
+
+var grid_x := 0
+var grid_y := 0
+var sprite: Sprite2D
+var dust_indicator: Node2D    # cosmetic puff on the swung tile, fades away
+
+const DUST_COLOR := Color(0.85, 0.83, 0.78, 0.55)
+const DUST_DURATION := 0.35
+var _dust_t := 0.0
+
+
+func setup(gx: int, gy: int) -> void:
+	grid_x = gx
+	grid_y = gy
+
+
+func _ready() -> void:
+	sprite = Sprite2D.new()
+	sprite.texture = _ground_tex
+	sprite.centered = false
+	add_child(sprite)
+
+	dust_indicator = Node2D.new()
+	dust_indicator.visible = false
+	dust_indicator.draw.connect(_draw_dust.bind(dust_indicator))
+	add_child(dust_indicator)
+
+
+func _process(delta: float) -> void:
+	if _dust_t > 0.0:
+		_dust_t = max(_dust_t - delta, 0.0)
+		dust_indicator.queue_redraw()
+		if _dust_t <= 0.0:
+			dust_indicator.visible = false
+
+
+func _draw_dust(c: CanvasItem) -> void:
+	# Soft expanding puff that fades over DUST_DURATION.
+	var t = _dust_t / DUST_DURATION  # 1 → 0
+	var alpha = DUST_COLOR.a * t
+	var radius = lerp(4.0, 9.0, 1.0 - t)
+	var center = Vector2(TILE_SIZE * 0.5, TILE_SIZE * 0.5)
+	var col = Color(DUST_COLOR.r, DUST_COLOR.g, DUST_COLOR.b, alpha)
+	c.draw_circle(center, radius, col)
+
+
+# Pure query: would this tool do anything on this tile right now?
+# Used by the reticle to highlight only actionable cells.
+func can_use_tool(tool_id: String) -> bool:
+	return tool_id == "pickaxe"
+
+
+# Returns the drop ore-id ("rock"/"iron"/"copper") on a successful swing,
+# or "" on a no-op (wrong tool, no parent field, etc). Player reads the
+# string, increments the matching counter, fires the ore_changed signal.
+func use_tool(tool_id: String) -> String:
+	if tool_id != "pickaxe":
+		return ""
+	var field := get_parent()
+	if field == null or not field.has_method("roll_drop"):
+		return ""
+	var drop: String = field.roll_drop()
+	_play_dust()
+	return drop
+
+
+func _play_dust() -> void:
+	_dust_t = DUST_DURATION
+	dust_indicator.visible = true
+	dust_indicator.queue_redraw()

@@ -4,79 +4,90 @@ extends "res://tests/demo_base.gd"
 # mining scenarios (MINING_DESIGN.md §2 Steps 1-3).
 #
 # Scenarios:
-#   1. Multi-hit break: 3 strikes, see crack progression, then break + drop
-#   2. Wrong-tool no-op: shovel on rock does nothing
-#   3. Respawn: break a rock, fast-forward respawn timer, watch it return
-#   4. Sweep the field: clear several rocks in sequence, stone counter climbs
+#   1. Walk to the vein and mine — watch HUD ore counters climb across drops
+#   2. Wrong-tool no-op: shovel on a mining tile yields nothing
+#   3. Sweep across the vein — different tiles in the patch all yield drops
+#   4. No depletion: swing dozens of times on the same tile, never empties
 #
 # Run via:  ./run-mining-demo.sh
 
-const OreRockGd = preload("res://scripts/OreRock.gd")
+var mining_field: Node
 
 
 func _run_demo() -> void:
-	if quarry == null or quarry.rocks.size() == 0:
-		_set_status("ERROR: no Quarry/rocks found in Main.tscn")
+	mining_field = world.get_node_or_null("MiningField")
+	if mining_field == null or mining_field.tiles.size() == 0:
+		_set_status("ERROR: no MiningField/tiles found in Main.tscn")
 		return
 
 	_set_status("=== mining demo: real player driving the game ===")
 	await _wait(0.5)
 
-	# Scenario 1: multi-hit break with crack progression
-	_set_status("Scenario 1: 3 pickaxe strikes → crack → crack → break + drop")
-	var rock = quarry.rocks[0]
-	_set_step("walk to first rock and select pickaxe")
-	await _pickaxe_rock(rock)
-	_set_step("hit 1 landed — light cracks now visible")
-	await _wait(0.6)
-	await _pickaxe_rock(rock)
-	_set_step("hit 2 landed — heavy cracks now visible")
-	await _wait(0.6)
-	await _pickaxe_rock(rock)
-	_set_step("hit 3 — rock breaks, +1 stone in HUD, rubble visible")
-	await _wait(1.5)
+	var t0 = mining_field.tiles[0][0]
+	var t_b = mining_field.tiles[1][2]
+	var t_c = mining_field.tiles[2][3]
 
-	# Scenario 2: wrong-tool no-op
-	_set_status("Scenario 2: non-pickaxe tools are no-ops on rocks")
-	var rock2 = quarry.rocks[1]
-	_set_step("walk to rock 2 with shovel selected — swing should do nothing")
-	# Aim swing AT the rock with the wrong tool
-	await _walk_to(rock2.global_position - Vector2(0, TILE_SIZE))
-	await _wait(0.15)
+	# Scenario 1: walk to the vein and mine — watch HUD counters climb
+	_set_status("Scenario 1: walk to the vein, swing pickaxe — drops appear in HUD")
+	_set_step("walk to the first mining tile")
+	await _walk_to(t0.global_position - Vector2(0, TILE_SIZE))
+	await _wait(0.4)
+
+	_set_step("select pickaxe and mine (10 swings — watch R/I/Cu in HUD)")
+	for i in range(10):
+		await _mine_at(t0)
+		await _wait(0.05)
+	await _wait(0.5)
+
+	# Scenario 2: wrong tool no-op
+	_set_status("Scenario 2: shovel on a mining tile is a no-op")
+	_set_step("switch to shovel — swing — counters do NOT move")
 	player._set_tool("shovel")
-	player._swing_tool(rock2.global_position)
-	await _wait(0.6)
-	_set_step("rock unchanged — shovel can't damage stone (state INTACT, hits 0)")
-	await _wait(1.0)
+	await _wait(0.2)
+	player._swing_tool(t0.global_position)
+	await _wait(0.5)
+	_set_step("rock/iron/copper unchanged — only pickaxe yields drops here")
+	await _wait(0.8)
 
-	# Scenario 3: respawn
-	_set_status("Scenario 3: depleted rock respawns after RESPAWN_TIME")
-	_set_step("break rock 2 with pickaxe (3 strikes)")
-	while rock2.state == OreRockGd.State.INTACT:
-		await _pickaxe_rock(rock2)
-		await _wait(0.2)
-	_set_step("rock broken — fast-forward respawn timer to 5s remaining")
-	rock2.respawn_timer = 5.0
-	await _walk_to(_tile_world_pos(6, 5), 2.0)
-	_set_step("walk away — watch the rubble respawn back to a fresh rock")
-	await _wait(7.0)
-	_set_step("rock back — break it again to confirm cycle works")
-	while rock2.state == OreRockGd.State.INTACT:
-		await _pickaxe_rock(rock2)
-		await _wait(0.2)
-	await _wait(1.0)
+	# Scenario 3: sweep across the vein
+	_set_status("Scenario 3: sweep — different tiles in the same vein all drop")
+	_set_step("walk to a different tile in the vein")
+	await _walk_to(t_b.global_position - Vector2(0, TILE_SIZE))
+	_set_step("mine tile B for 5 swings")
+	for i in range(5):
+		await _mine_at(t_b)
+		await _wait(0.05)
 
-	# Scenario 4: sweep the field — stone counter climbs visibly
-	_set_status("Scenario 4: sweep the field — clear 3 rocks, watch stone counter")
-	for i in range(2, min(5, quarry.rocks.size())):
-		var r = quarry.rocks[i]
-		_set_step("rock %d/%d — break it" % [i + 1, min(5, quarry.rocks.size())])
-		while r.state == OreRockGd.State.INTACT:
-			await _pickaxe_rock(r)
-			await _wait(0.2)
-		await _wait(0.6)
-	_set_step("field swept — stone count = total breaks across the run")
+	_set_step("walk to a third tile, mine it too")
+	await _walk_to(t_c.global_position - Vector2(0, TILE_SIZE))
+	for i in range(5):
+		await _mine_at(t_c)
+		await _wait(0.05)
+	await _wait(0.5)
+
+	# Scenario 4: no depletion — many swings on one tile
+	_set_status("Scenario 4: no depletion — pickaxe forever on the same tile")
+	_set_step("hammer one tile 20 times — drops keep coming")
+	await _walk_to(t0.global_position - Vector2(0, TILE_SIZE))
+	for i in range(20):
+		await _mine_at(t0)
+		await _wait(0.02)
+	await _wait(0.5)
+	_set_step("counter math: 40 swings total → ~28 rock, ~8 iron, ~4 copper")
 	await _wait(2.0)
 
 	_set_status("=== mining demo complete ===")
 	_set_step("close window or Cmd+Q to exit")
+
+
+# Walk-already-there pickaxe swing helper. Player must already be standing
+# adjacent — no walk inside, no facing fix-up.
+func _mine_at(tile: Node) -> void:
+	if player.has_method("_set_tool"):
+		player._set_tool("pickaxe")
+	else:
+		player.current_tool = "pickaxe"
+	player._swing_tool(tile.global_position)
+	# Swing duration is ~0.32s; wait a tad longer to ensure it finishes
+	# before the next iteration sets is_acting again.
+	await _wait(0.38)

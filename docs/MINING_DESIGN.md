@@ -3,18 +3,15 @@
 Design source-of-truth for the lmzy mining loop. Mirrors `FARMING_DESIGN.md`
 in shape — closed-loop spec, state machine, deferrals, changelog.
 
-> **Status (2026-05-09):** ✅ Closed loop §2 Steps 1–3 SHIPPED in
-> `scripts/OreRock.gd` + `scripts/Quarry.gd` + pickaxe in `Player.gd`.
-> 26/26 tests passing (8 mining + 18 farming, `./run-tests.sh`).
-> Visual demo includes a mining scenario (`./run-demo.sh`).
-> Sister loop to farming. Targets the second of v1's two skill trees
-> (`种植 + 开采`, per `GDD.md` §1).
+> **Status (2026-05-09):** 🔄 Mining model rewritten after the first
+> spike. Original rock-object + respawn model retired; replaced with
+> **terrain-based veins** that yield drops on each swing. Spike
+> implementation in progress against the new model.
 
 > **Scope note:** Economics deferred to `ECONOMICS_DESIGN.md`. This doc
-> covers the mining loop *only* — rock state machine, hit cadence,
-> respawn pacing. Stone sell prices, ore tiers, smelting, market value,
-> and crafting sinks all belong elsewhere. Mining should feel complete
-> on its own merits before sinks land.
+> covers the mining loop *only* — vein layout, drop tables, swing
+> cadence. Sell prices, ore tiers as economic levers, smelting, market
+> value, and crafting sinks all belong elsewhere.
 
 ---
 
@@ -25,197 +22,173 @@ Per `GDD.md` §1: v1 trims 浪漫庄园's nine skill trees down to **two —
 (`FARMING_DESIGN.md` §2 Steps 1–4). Mining is the next spine system, not
 optional content.
 
-The two systems share the same shape — tile/object with a state machine,
-swing animation against it, output flows into an inventory counter — but
-serve different roles in the production economy:
+The two systems share the same shape — terrain tiles with a tool
+applied via swing animation, output flows into an inventory counter —
+but serve different roles in the production economy:
 
 | | Farming | Mining |
 |---|---|---|
-| **Player input** | hoe → seed → water → harvest (4 tools, sequenced) | pickaxe → break → repeat (1 tool, repeated) |
-| **Time pressure** | dry-pause during growth | none on the rock — only respawn pacing |
-| **Cadence** | minutes per crop | seconds per rock, but limited supply |
-| **Output** | crops (food / sell) | stone (build / sell / craft) |
-| **Failure mode** | forget to water → growth pauses | none — soft world, no degradation |
+| **Player input** | shovel → seed → water → harvest (4 tools, sequenced) | pickaxe → swing → repeat (1 tool, repeated) |
+| **Time pressure** | dry-pause during growth | none — mining is the chill exploration loop |
+| **Cadence** | minutes per crop | one drop per swing |
+| **Output** | crops (food / sell) | rock / iron / copper (build / sell / craft) |
+| **Failure mode** | forget to water → growth pauses | none — soft world, infinite supply |
 
 Farming presses the player to *attend*; mining presses the player to
-*explore* (find rocks across the map). Different pressure surfaces, both
-feed P1 (DIY manor decoration).
+*explore* and *grind* (find the vein, swing patiently for the haul).
+Both feed P1 (DIY manor decoration).
 
 ---
 
-## 2. The spike's closed loop
+## 2. The closed-loop plan
 
-Mining's loop is intentionally simpler than farming. There is no
-multi-step setup phase — every rock is "ready to break" the moment you
-walk up to it. The interesting axis is **supply pacing**: rocks deplete
-on hit, respawn on a timer, so the field's supply is finite-per-window.
+Mining is **terrain**, not objects. The map has farming tiles AND
+mining tiles laid out as distinct regions. A "vein" is a contiguous
+patch of mining tiles that share a drop table. Each swing of the
+pickaxe on any tile in the vein yields exactly one drop, randomly
+sampled from the vein's drop table. Tiles never deplete, never
+respawn — the ground is just always there to be mined.
 
-**Stage-event picks (committed 2026-05-09):**
+**Design picks (committed 2026-05-09):**
 
-| Stage | Mechanic | Source |
-|---|---|---|
-| INTACT | Multi-hit (3 strikes to break) with cracked visual progression | §2 Step 1 |
-| DEPLETED | Respawns after 45s back to INTACT | §2 Step 2 |
-| Drops | +1 stone per break, accumulates on Player | §2 Step 3 |
+| Question | Pick |
+|---|---|
+| Vein granularity | Region of N×M contiguous tiles share one drop table |
+| Vein types in v1 spike | One mixed vein type (rock 70% / iron 20% / copper 10%) |
+| Depletion | None — unlimited swings on the same tile |
+| Drop count per swing | Exactly +1 of one ore type |
+| Pacing | None in v1 — pickaxe forever, attendance-free |
+| Visual feedback | Brief dust particle on swung tile (cosmetic, no state change) |
 
-Three steps, all required for the spike to feel closed.
+**Stage layer picks (a vein is much simpler than a farm tile — just one mineable state):**
 
-### Step 1 — Multi-hit break with crack progression ✅ SHIPPED
+| State | Mechanic |
+|---|---|
+| MINEABLE (the only state) | pickaxe swing → roll drop from vein table → +1 to that ore |
 
-**Why:** one-shot break feels weightless. Multi-hit gives the swing animation
-purpose, lets the cracked sprite communicate progress, and mirrors the
-"every action is observable" rhythm farming established.
+Three steps to the spike's closed loop:
 
-**Spec:**
-- `HITS_TO_BREAK = 3` — pickaxe strikes required to deplete a rock
-- Visual stages keyed off `hit_count` (presentation only — single INTACT state):
-  - `hit_count == 0` → pristine rock sprite
-  - `hit_count == 1` → cracked-light sprite
-  - `hit_count == 2` → cracked-heavy sprite
-  - `hit_count == 3` → DEPLETED transition + drop
-- Hit registers only when player swings pickaxe AT the rock (player swing
-  already broadcasts the target world pos; rock catches if it owns that pos)
-- Wrong tool (hoe/seed/water/sickle) on a rock is a no-op
+### Step 1 — Mining tiles as terrain (parallel to farm tiles)
 
-**Implementation:** `OreRock.gd` with `state: State`, `hit_count: int`,
-`use_tool(tool_id)`. Visual variants picked in `_refresh_visual()` keyed
-off `hit_count`, same pattern as `FarmTile._refresh_overlay()`.
-
-**Single-state-with-progress** rationale (mirrors `FARMING_DESIGN.md`
-Step 4): cracked levels carry no gameplay difference — they're a
-readability cue, not separate states. Splitting INTACT into PRISTINE /
-CRACKED_1 / CRACKED_2 would be premature. Today, one state with a
-hit counter is enough.
-
-### Step 2 — Depleted rocks respawn ✅ SHIPPED
-
-**Why:** keeps the world soft (P3 — "never punishes absence"). Without
-respawn, a player who clears the field once is stuck waiting for content;
-with respawn, the field is a renewable supply at a metered rate.
+**Why:** the player walks *to a place* to mine, just as they walk to
+the farm to plant. Treating mining as terrain (not scattered objects)
+sets up the GDD's "mines lock at night" intent, future biome
+separation, and the spatial sense of "the iron vein is over there."
 
 **Spec:**
-- `RESPAWN_TIME = 45.0s` — DEPLETED → INTACT (hit_count = 0)
-- Visual: depleted rocks render as a small rubble sprite (clearly
-  distinct from grass — player needs to know "this slot will refill")
-- No respawn warning or fade-in animation in the spike (defer polish)
+- New `MiningField` scene (parallel to `Farm`) — owns an N×M grid of
+  `MiningTile` nodes
+- `MiningField.tile_at(world_pos)` → returns the tile under that pos
+  or null
+- `MiningTile` has no state machine, no timers, no decay — it's inert
+  ground that responds to one tool (pickaxe)
+- v1 spike layout: one 5×4 patch of mining tiles east of the farm
 
-**Pacing math:** with ~6 rocks scattered + 45s respawn + 3 hits per rock,
-the field yields ~6 stone per 45s when fully exploited, or one stone
-every 7.5s steady-state. Tunable per playtest.
+**Implementation:** `MiningTile.gd` mirrors `FarmTile.gd` shape but
+without state/timers. `_ready` paints a stone-ground texture. The
+field's drop-table is owned at the field level (not per tile) for the
+spike, since v1 has only one vein type.
 
-**Implementation:** `respawn_timer` ticks down each `_process` while
-`state == DEPLETED`; transition fires at zero.
+### Step 2 — Pickaxe yields one drop per swing
 
-### Step 3 — Drop accumulates as stone in player inventory ✅ SHIPPED
-
-**Why:** completes the loop — there must be a visible accumulation that
-the player is working toward. Without an output count, mining is
-performance art.
+**Why:** completes the input → output loop. Without an output, there's
+no game.
 
 **Spec:**
-- Each successful break → `+1 stone` to Player
-- HUD shows current stone count alongside harvested crops
-- No upper cap on stone (defer to inventory system later)
-- Drop count is fixed at 1 (no RNG bonus, no critical strikes — defer)
+- `MiningTile.use_tool("pickaxe")` → returns drop ore-id string
+  (`"rock"`, `"iron"`, or `"copper"`) based on a weighted random roll
+  against the vein's drop table
+- All non-pickaxe tools on mining tiles → no-op (return `""`)
+- Player adds three counters: `rock`, `iron`, `copper`. Single signal
+  `ore_changed(ore_id, count)` fires on each drop
 
-**Implementation:** `Player.gd` adds `stone: int` field + `stone_changed`
-signal. `OreRock.use_tool("pickaxe")` returns `{broken: bool, drop: int}`
-or just true on break; Player checks tool was pickaxe + drop succeeded
-and increments. HUD listens to signal.
+**Implementation:** drop table lives on `MiningField` as
+`DROP_TABLE = { "rock": 0.7, "iron": 0.2, "copper": 0.1 }`. `MiningTile.use_tool`
+defers to `field.roll_drop()`. Player listens, increments the right
+counter, emits signal.
+
+### Step 3 — HUD reflects ore counters
+
+**Why:** visible accumulation. Without seeing the counters move, the
+loop isn't readable.
+
+**Spec:**
+- HUD adds three labels: `Rock: N` / `Iron: N` / `Copper: N`
+- Replaces the single `Stone: N` from the original spike
+- Counters increment in real-time as drops happen
 
 ### After all three steps — the closed loop
 
 ```mermaid
 stateDiagram-v2
-    [*] --> INTACT
-    INTACT    --> INTACT    : pickaxe (hit_count < 3, visual cracks)
-    INTACT    --> DEPLETED  : pickaxe (hit_count == 3) → +1 stone
-    DEPLETED  --> INTACT    : after 45s
+    [*] --> MINEABLE
+    MINEABLE --> MINEABLE : pickaxe → +1 (rock | iron | copper)
 ```
 
-Pressure / pacing budget per rock:
-- INTACT: zero time pressure; player chooses when to mine
-- DEPLETED: 45s of pure waiting (encourages walking to other rocks meanwhile)
+There's no other state — the loop is just "swing → drop → swing →
+drop." Pressure comes from time spent and mix variance, not
+exhaustion.
 
-Cross-cutting: rocks don't interact with weather (rain doesn't refill
-them). They're an inert renewable, like a tree regrowing in the
-background — mirrors how `READY` is a stable terminal state in farming.
+Pacing budget: zero. Mining is the always-available producer. Future
+tightening (energy cost, durability, day/night gating) lives in §6.
 
 ---
 
-## 3. Rock-stage event design space (DEFERRED — reference)
-
-Each lifecycle stage of a rock could host events that interrupt or
-enrich the flow. Not all should ship — pick 1-2 that create interesting
-decisions.
+## 3. Vein-stage event design space (DEFERRED — reference)
 
 | Stage | Possible event | Notes |
 |---|---|---|
-| **INTACT** | **Multi-hit break with crack progression** | ✅ Step 1 of closed loop |
-| | RNG drop bonus (5% → 2 stone) | Adds texture but punts predictability |
-| | Tool-tier gate (iron rocks need iron pickaxe) | Locks ore types behind progression |
-| | Vein chains (hitting one cracks neighbors) | Spatial mechanic, viral feel |
-| **DEPLETED** | **Respawns after timer** | ✅ Step 2 of closed loop |
-| | Stays empty until manually re-seeded | Wrong vibe — too many chores |
-| | Migrates location on respawn | Forces re-exploration; high churn |
-| **Drops** | **+1 stone per break** | ✅ Step 3 of closed loop |
-| | Quality tier (rough / clean) | Defer until we know what consumes stone |
-| | Stamina cost per swing | Pacing wall — defer to Energy system |
-| | Multi-ore (stone vs copper vs iron) | High value, but needs ore-tier gating |
+| **MINEABLE** | **Roll drop from weighted table** | ✅ Step 2 of closed loop |
+| | Tool-tier gate (iron tile ignores wood pickaxe) | Locks ores behind progression |
+| | Stamina cost per swing | Pacing wall — pairs with Energy system |
+| | Streak bonus (5th swing crits for +2) | Adds tactile rhythm |
+| | Tile-specific hot spots (one tile in vein = +50% iron) | Spatial attention |
 
 After Steps 1-3 ship, the highest-value mining mechanic to add next is
-**multi-ore types** with tool-tier gating (`copper` rocks ignore wood
-pickaxe, drop copper ore that feeds smelting → metal sinks for the
-crafting layer). Pairs naturally with whatever sink system lands first
-(workbench, building desk).
+**multiple vein types** with tool-tier gating (a copper vein needs a
+copper pickaxe; the wood pickaxe just produces a "ping" sound). Pairs
+naturally with the workbench/sink system whenever it lands.
 
 ---
 
-## 4. Rock placement (DEFERRED → spike picks "scatter on farm map")
+## 4. Vein placement (DEFERRED → spike picks "patch east of farm")
 
-When a separate mine biome lands, three placement models compared:
+Three placement models for when separate-mine biome lands:
 
 | Model | Layout | UX cost | Scope cost | Recommendation |
 |---|---|---|---|---|
-| **A — Scatter on farm map** | Rocks live as siblings of Farm, scattered around the edges | Low — same screen | Low | ✅ Spike picks this (immediate, no scene transitions) |
-| **B — Separate mine area** | Door/entrance on farm map; mine has its own scene | Medium — load + camera | Medium | Defer — what the GDD ultimately wants ("mines lock at night") |
-| **C — Generated dungeon depth** | Stardew-style infinite descent with floors | High | High | Defer — combat-adjacent, post-v1 |
+| **A — Patch on the same map** | Mining region adjacent to farm region | Low | Low | ✅ Spike picks this |
+| **B — Separate mine biome** | Door on farm map → load mine scene | Medium | Medium | Defer — what GDD ultimately wants |
+| **C — Generated cave depth** | Stardew-style descending floors | High | High | Defer — combat-adjacent, post-v1 |
 
-The spike picks A: scatter ~6 rocks on the periphery of the existing
-farm map. When the GDD's separate-mine intent lands, swap to B by moving
-rocks into a `Mine.tscn` and adding a transition trigger. B is a
-~1-day port from A; C is a full system rewrite.
+The spike picks A: one 5×4 patch of mining tiles east of the farm.
+When B lands, the same `MiningField` scene moves into a `Mine.tscn`
+with a transition trigger. Drop tables and `MiningTile` behavior stay
+identical.
 
 ---
 
-## 5. Multi-ore tiers (DEFERRED — wait for consumer system)
+## 5. Multi-vein tiers (DEFERRED — wait for consumer system)
 
-Only meaningful once *something consumes ore at different tiers*. Three
-archetypes considered:
+Only meaningful once *something consumes ores at different tiers*.
+Three tiers considered:
 
-| Tier | Source | Use |
+| Vein type | Drop table sketch | Tool gate |
 |---|---|---|
-| **Stone** | Surface rocks, common | Building foundations, paving, walls |
-| **Copper** | Mid-tier rocks, requires copper pickaxe | Decorative metalwork, basic tools |
-| **Iron** | Deep/hard rocks, requires iron pickaxe | Advanced tools, structural beams |
+| **Stone vein** | rock 95% / iron 5% / copper 0% | Wood pickaxe |
+| **Iron vein** | rock 30% / iron 65% / copper 5% | Copper pickaxe |
+| **Copper vein** | rock 20% / iron 30% / copper 50% | Iron pickaxe |
 
-**State machine extension when this lands:**
-
-```mermaid
-stateDiagram-v2
-    INTACT_STONE --> DEPLETED : wood+ pickaxe
-    INTACT_COPPER --> DEPLETED : copper+ pickaxe
-    INTACT_COPPER --> INTACT_COPPER : wood pickaxe (no progress, "ping" sound)
-    INTACT_IRON --> DEPLETED : iron+ pickaxe
-```
-
-Strategic effect:
+**Strategic effect when this lands:**
 - Tool-tier gate creates a natural progression curve
-- Pairs with the workbench / smelting system when it ships
-- Adds map planning ("which rock at which tier")
+- Vein placement on the map becomes spatial planning ("I need to
+  upgrade my pickaxe to reach the copper vein in the north")
+- Pairs with workbench / smelting when it ships
 
-Add as `ore_type` and `required_pickaxe_tier` fields on rock def when a
-sink system makes ore variety meaningful. ~30 lines of code change.
+Add as `vein_type` and `required_pickaxe_tier` fields on
+`MiningField` when a sink system makes ore variety meaningful. ~30
+lines of code change (the field already owns a drop table — just
+swap which one is active).
 
 ---
 
@@ -226,23 +199,23 @@ doc). Top entries are the next mining mechanics after Steps 1-3 ship.
 
 | Priority | Mechanic | Value | Complexity | Notes |
 |---|---|---|---|---|
-| ⭐⭐⭐ | Multi-ore tiers (§5) | Progression curve | Medium | Wait for crafting/build sink first |
-| ⭐⭐⭐ | Pickaxe tier upgrades | Tool progression | Medium | Pairs with multi-ore |
+| ⭐⭐⭐ | Multi-vein tiers (§5) | Progression curve | Medium | Wait for crafting/build sink first |
+| ⭐⭐⭐ | Pickaxe tier upgrades | Tool progression | Medium | Pairs with multi-vein |
 | ⭐⭐ | Separate mine biome | GDD intent | Medium | Scene transition + new map |
-| ⭐⭐ | Day/night gating on mines | "Mines lock at night" (GDD §3) | Low | Hooks into Day/night cycle when it lands |
-| ⭐⭐ | Rich-vein rocks (drop 3-5 stone) | Reward exploration | Low | Pure RNG variance |
-| ⭐ | Rare gemstone drops (1% chance) | Decorative goal | Low | Feeds DIY pillar directly |
+| ⭐⭐ | Day/night gating on mines | "Mines lock at night" (GDD §3) | Low | Hooks into Day/night cycle |
+| ⭐⭐ | Hot-spot tiles within a vein | Reward exploration of the patch | Low | One tile in the vein has +50% rare-drop chance |
+| ⭐ | Rare gemstone in drop table | Decorative goal, feeds DIY | Low | Add to vein drop table at <1% |
 | ⭐ | Stamina cost per swing | Action budget | Medium | Hooks into Energy system |
+| ⭐ | Streak / combo system | Tactile rhythm | Low | Every Nth swing crits |
 | ⭐ | Cave generation + depth | Stardew descent | High | Combat-adjacent; post-v1 |
-| **DEFERRED** | Rock durability / pickaxe wear | Maintenance loop | Medium | Wrong vibe — too chore-heavy |
-| **DEFERRED** | Critical-strike RNG | Variance | Low | Spike chose predictable |
-| **DEFERRED** | Vein-chain breaking | Spatial puzzle | Medium | Cute but distracts from main loop |
+| **DEFERRED** | Tile depletion + respawn | Constrains pacing | Medium | Rejected this pass — user wants unlimited |
+| **DEFERRED** | Pickaxe durability | Maintenance loop | Medium | Wrong vibe — chore-heavy |
 | **DEFERRED** | Falling rocks / cave-ins | Tension | Medium | Wrong vibe — chill direction |
-| **DEFERRED** | Drilling automation | Scales output | High | Defer until output economy is stress-tested |
+| **DEFERRED** | Drilling automation | Scales output | High | Defer until output economy stress-tests |
 
 **Items moved to a future ECONOMICS_DESIGN.md (out of scope here):**
-stone sell prices · ore market · smelting · pickaxe purchase costs ·
-NPC stone-orders · gemstone gifting.
+ore sell prices · ore market · smelting · pickaxe purchase costs ·
+NPC ore-orders · gemstone gifting.
 
 ---
 
@@ -251,29 +224,28 @@ NPC stone-orders · gemstone gifting.
 Mining inherits all six principles from `FARMING_DESIGN.md` §7. One
 mining-specific rule:
 
-7. **Mining is exploration pressure, not attendance pressure.** Farming
-   forces you to *return* to a tile within a window; mining forces you
-   to *find* enough rocks to keep your supply flowing. Don't add
-   attendance mechanics (rock degradation, vein expiry) — those break
-   mining's role as the "go for a walk" loop.
+7. **Mining is exploration + grind, not attendance.** Farming forces
+   you to *return* within a window; mining forces you to *find* the
+   vein and *settle in* for a haul. Don't add attendance pressure
+   (depletion, durability, vein expiry) — it breaks mining's role as
+   the "go for a walk and grind" loop.
 
 ---
 
 ## 8. Open design questions
 
-1. **Where do rocks ultimately live?** Spike scatters them on the farm
-   map. The GDD wants a separate mine biome. When does that transition
-   happen — immediately after the spike ships, or only when a second
-   ore tier needs the spatial separation?
-2. **Does pickaxe have its own swing animation?** Currently it reuses
-   the generic swing tween. Does mining need a distinct "thud" feel
-   (slower windup, harder strike)?
-3. **What's the right respawn timer?** 45s is a guess. Playtest will
-   tell us if rocks feel "always there when I want them" (too fast) or
-   "never there when I need them" (too slow).
-4. **Should rocks block player movement?** Currently they don't. If
-   they do, they become spatial puzzles in the farm; if not, they're
-   pure interactables. (Spike: don't block — match Farm tile behavior.)
+1. **How much variance is right per swing?** 70/20/10 is a guess. Once
+   playtested: does common-rock feel boring? Does iron/copper feel rare
+   enough to be exciting?
+2. **Should there be visual feedback per drop?** Floating "+1 ROCK"
+   text above the player on swing? Mineral icon flying into the HUD?
+   Or just the counter ticking up?
+3. **One drop table per `MiningField`, or per `MiningTile`?** Spike
+   uses field-level (one table for the whole patch). When multi-vein
+   tiers land, will the natural unit be field or tile?
+4. **Where should the vein sit on the v1 map?** Spike places one 5×4
+   patch east of the farm. Once a second vein type lands, do they share
+   one map or get separate biomes?
 
 ---
 
@@ -281,5 +253,6 @@ mining-specific rule:
 
 | Date | Change |
 |---|---|
-| 2026-05-09 | Initial doc. Mirrored `FARMING_DESIGN.md` structure. Closed-loop plan (Steps 1–3): multi-hit break, respawn timer, stone drop. Single ore type, scatter on farm map for spike. Multi-ore + separate biome both deferred. |
-| 2026-05-09 | **Closed loop §2 Steps 1–3 SHIPPED.** `OreRock.gd` + `Quarry.gd` + pickaxe in `Player.gd`. 6 rocks scattered around the farm periphery, 3-hit break, 45s respawn, +1 stone per break (HUD counter). 8 mining tests added (26 total passing). Visual demo extended with Scenario 5: mine → break → respawn → mine again. |
+| 2026-05-09 | Initial doc (rock-object + respawn model). Closed-loop plan (Steps 1–3): multi-hit break, respawn timer, stone drop. Single ore type, scatter on farm map. **Retired below.** |
+| 2026-05-09 | **Closed loop §2 Steps 1–3 SHIPPED** under rock-object model. `OreRock.gd` + `Quarry.gd` + pickaxe in `Player.gd`. 8 mining tests + visual demo Scenario 5. **Retired below.** |
+| 2026-05-09 | **Mining model rewritten** to terrain-based veins after design pass. Picks: terrain (not objects), region veins (not per-tile), one mixed vein type, no depletion, +1 drop per swing, three ore types (rock/iron/copper). All previous "rock + crack + respawn" code retired. New design in §2 Steps 1-3 above. |
