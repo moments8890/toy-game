@@ -965,3 +965,70 @@ func _run_energy_tests() -> void:
 		if post_energy != 30: return "energy changed despite no food"
 		return ""
 	)
+
+	# End-to-end loop: shovel-spam drains energy → next shovel blocks →
+	# eat a crop → energy returns → next shovel succeeds again. Catches
+	# signal-wiring / ordering bugs unit tests above don't surface.
+	_run("drain → too-tired → eat → recover → swing again", func():
+		var p = _new_real_player(0)
+		p.inventory.clear()
+		p.inventory["crop"] = 1  # one bite in pocket
+		# Cap energy at exactly the cost of one shovel so the second swing
+		# blocks deterministically. Reset() inside _run already brought
+		# us to 100/100; clamp down to 1 here.
+		Stats.max_energy = Tuning.energy_cost_shovel
+		Stats.energy = Tuning.energy_cost_shovel
+
+		var t1 = _new_tile()
+		var first := t1.use_tool("shovel", 0)
+		var energy_after_first := Stats.energy
+		var state_after_first = t1.state
+
+		# Need a fresh tile because the first one is now in HOLE state and
+		# shovel on HOLE no-ops (would mask the energy gate).
+		var t2 = _new_tile()
+		var blocked := t2.use_tool("shovel", 0)
+		var energy_after_blocked := Stats.energy
+		var state_blocked = t2.state
+
+		var ate: bool = p.eat_one_food()
+		var energy_after_eat := Stats.energy
+		var crop_after_eat: int = p.inventory.get("crop", 0)
+
+		# After eating, energy should cover at least one more shovel swing.
+		var third := t2.use_tool("shovel", 0)
+		var energy_after_third := Stats.energy
+		var state_after_third = t2.state
+
+		t1.queue_free(); t2.queue_free(); p.queue_free()
+
+		if not first: return "first shovel should succeed"
+		if energy_after_first != 0:
+			return "expected 0 energy after first swing, got %d" % energy_after_first
+		if state_after_first != FarmTileGd.State.HOLE:
+			return "first tile should be HOLE, got %d" % state_after_first
+
+		if blocked: return "second shovel should fail at 0 energy"
+		if energy_after_blocked != 0:
+			return "energy mutated despite blocked swing: %d" % energy_after_blocked
+		if state_blocked != FarmTileGd.State.EMPTY:
+			return "second tile should remain EMPTY when blocked, got %d" % state_blocked
+
+		if not ate: return "eat_one_food returned false but a crop was in inventory"
+		if crop_after_eat != 0:
+			return "expected crop=0 after eating, got %d" % crop_after_eat
+
+		# Eating gains food_energy clamped at max — max is now low (=cost),
+		# so post-eat energy clamps at the cap.
+		var def: ItemDef = ItemRegistry.get_def("crop")
+		var expected_after_eat: int = min(Stats.max_energy, def.food_energy)
+		if energy_after_eat != expected_after_eat:
+			return "expected energy=%d after eat, got %d" % [expected_after_eat, energy_after_eat]
+
+		if not third: return "third shovel should succeed after eating"
+		if state_after_third != FarmTileGd.State.HOLE:
+			return "third tile should be HOLE after recovery"
+		if energy_after_third != expected_after_eat - Tuning.energy_cost_shovel:
+			return "expected energy=%d after third swing, got %d" % [expected_after_eat - Tuning.energy_cost_shovel, energy_after_third]
+		return ""
+	)

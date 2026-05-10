@@ -1,17 +1,16 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=11 format=3 uid="uid://da8yyj6u2ktgp"]
 
-[ext_resource type="Script" path="res://scripts/HUD.gd" id="1"]
-
-[sub_resource type="StyleBoxFlat" id="bar_style"]
-bg_color = Color(0.06, 0.04, 0.03, 0.85)
-border_width_bottom = 2
-border_color = Color(0.75, 0.55, 0.25, 0.85)
-content_margin_left = 12.0
-content_margin_top = 6.0
-content_margin_right = 12.0
-content_margin_bottom = 6.0
+[ext_resource type="Script" uid="uid://0ns1t2sm8phb" path="res://scripts/HUD.gd" id="1"]
+[ext_resource type="StyleBox" path="res://assets/ui/styles/log_tab_normal.tres" id="2_tabnorm"]
+[ext_resource type="StyleBox" path="res://assets/ui/styles/log_tab_active.tres" id="3_tabact"]
+[ext_resource type="Script" path="res://scripts/BagSlot.gd" id="4_bagslot"]
+[ext_resource type="StyleBox" path="res://assets/ui/styles/held_box.tres" id="5_heldbox"]
 
 [sub_resource type="StyleBoxFlat" id="panel_style"]
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 6.0
 bg_color = Color(0.06, 0.04, 0.03, 0.78)
 border_width_left = 2
 border_width_top = 2
@@ -22,18 +21,38 @@ corner_radius_top_left = 6
 corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
-content_margin_left = 8.0
-content_margin_top = 6.0
-content_margin_right = 8.0
-content_margin_bottom = 6.0
 
-[sub_resource type="StyleBoxFlat" id="inset_style"]
-bg_color = Color(0.10, 0.08, 0.06, 0.9)
+[sub_resource type="StyleBoxFlat" id="avatar_round"]
+bg_color = Color(0.14, 0.1, 0.07, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.40, 0.30, 0.18, 1)
+border_color = Color(0.85, 0.65, 0.3, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+
+[sub_resource type="StyleBoxFlat" id="level_bubble"]
+bg_color = Color(0.95, 0.78, 0.3, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.45, 0.3, 0.1, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="inset_style"]
+bg_color = Color(0.1, 0.08, 0.06, 0.9)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.4, 0.3, 0.18, 1)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
@@ -45,7 +64,7 @@ border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.55, 0.40, 0.22, 1)
+border_color = Color(0.55, 0.4, 0.22, 1)
 corner_radius_top_left = 3
 corner_radius_top_right = 3
 corner_radius_bottom_right = 3
@@ -54,218 +73,152 @@ corner_radius_bottom_left = 3
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1")
 
-[node name="TopBar" type="PanelContainer" parent="."]
-anchor_right = 1.0
-offset_bottom = 64.0
-theme_override_styles/panel = SubResource("bar_style")
+[node name="PlayerCard" type="PanelContainer" parent="."]
+offset_left = 12.0
+offset_top = 12.0
+theme_override_styles/panel = SubResource("panel_style")
 
-[node name="HB" type="HBoxContainer" parent="TopBar"]
+[node name="HB" type="HBoxContainer" parent="PlayerCard"]
+layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Avatar" type="Panel" parent="TopBar/HB"]
+[node name="Avatar" type="Panel" parent="PlayerCard/HB"]
 custom_minimum_size = Vector2(48, 48)
-theme_override_styles/panel = SubResource("inset_style")
+layout_mode = 2
+mouse_default_cursor_shape = 2
+tooltip_text = "Character (C)"
+theme_override_styles/panel = SubResource("avatar_round")
 
-[node name="PlayerInfo" type="VBoxContainer" parent="TopBar/HB"]
-custom_minimum_size = Vector2(190, 0)
-theme_override_constants/separation = 2
+[node name="Face" type="Label" parent="PlayerCard/HB/Avatar"]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.45, 1)
+theme_override_font_sizes/font_size = 22
+text = "F"
+horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="NameRow" type="HBoxContainer" parent="TopBar/HB/PlayerInfo"]
-theme_override_constants/separation = 8
+[node name="LevelBadge" type="Panel" parent="PlayerCard/HB/Avatar"]
+layout_mode = 0
+offset_left = -8.0
+offset_top = -8.0
+offset_right = 16.0
+offset_bottom = 16.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("level_bubble")
 
-[node name="NameLabel" type="Label" parent="TopBar/HB/PlayerInfo/NameRow"]
-text = "Farmer"
-theme_override_font_sizes/font_size = 14
-theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
-
-[node name="LevelLabel" type="Label" parent="TopBar/HB/PlayerInfo/NameRow"]
-text = "Lv 1"
+[node name="L" type="Label" parent="PlayerCard/HB/Avatar/LevelBadge"]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_colors/font_color = Color(0.18, 0.1, 0.04, 1)
 theme_override_font_sizes/font_size = 12
-theme_override_colors/font_color = Color(0.85, 0.85, 0.95, 1)
+text = "1"
+horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="StaminaBar" type="ProgressBar" parent="TopBar/HB/PlayerInfo"]
-custom_minimum_size = Vector2(0, 8)
-max_value = 100.0
+[node name="PlayerInfo" type="VBoxContainer" parent="PlayerCard/HB"]
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="StaminaRow" type="HBoxContainer" parent="PlayerCard/HB/PlayerInfo"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="L" type="Label" parent="PlayerCard/HB/PlayerInfo/StaminaRow"]
+custom_minimum_size = Vector2(28, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 1, 0.55, 1)
+theme_override_font_sizes/font_size = 10
+text = "STA"
+
+[node name="StaminaBar" type="ProgressBar" parent="PlayerCard/HB/PlayerInfo/StaminaRow"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+size_flags_horizontal = 3
 value = 100.0
 show_percentage = false
 
-[node name="ExpBar" type="ProgressBar" parent="TopBar/HB/PlayerInfo"]
-custom_minimum_size = Vector2(0, 6)
-max_value = 100.0
-value = 0.0
+[node name="ExpRow" type="HBoxContainer" parent="PlayerCard/HB/PlayerInfo"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="L" type="Label" parent="PlayerCard/HB/PlayerInfo/ExpRow"]
+custom_minimum_size = Vector2(28, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.75, 1, 1)
+theme_override_font_sizes/font_size = 10
+text = "EXP"
+
+[node name="ExpBar" type="ProgressBar" parent="PlayerCard/HB/PlayerInfo/ExpRow"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+size_flags_horizontal = 3
 show_percentage = false
 
-[node name="Spacer1" type="Control" parent="TopBar/HB"]
-size_flags_horizontal = 3
-
-[node name="StatsCluster" type="HBoxContainer" parent="TopBar/HB"]
-theme_override_constants/separation = 18
-
-[node name="GoldLabel" type="Label" parent="TopBar/HB/StatsCluster"]
-text = "G 0"
-theme_override_font_sizes/font_size = 14
-theme_override_colors/font_color = Color(1, 0.85, 0.4, 1)
-
-[node name="CropsLabel" type="Label" parent="TopBar/HB/StatsCluster"]
-text = "C 0"
-theme_override_font_sizes/font_size = 14
-theme_override_colors/font_color = Color(0.65, 1, 0.5, 1)
-
-[node name="RockLabel" type="Label" parent="TopBar/HB/StatsCluster"]
-text = "R 0"
-theme_override_font_sizes/font_size = 14
-theme_override_colors/font_color = Color(0.85, 0.85, 0.95, 1)
-
-[node name="IronLabel" type="Label" parent="TopBar/HB/StatsCluster"]
-text = "I 0"
-theme_override_font_sizes/font_size = 14
-theme_override_colors/font_color = Color(0.95, 0.7, 0.55, 1)
-
-[node name="CopperLabel" type="Label" parent="TopBar/HB/StatsCluster"]
-text = "Cu 0"
-theme_override_font_sizes/font_size = 14
-theme_override_colors/font_color = Color(1, 0.55, 0.35, 1)
-
-[node name="EvalLabel" type="Label" parent="TopBar/HB/StatsCluster"]
-text = "* --"
-theme_override_font_sizes/font_size = 14
-theme_override_colors/font_color = Color(1, 0.75, 0.85, 1)
-
-[node name="Spacer2" type="Control" parent="TopBar/HB"]
-size_flags_horizontal = 3
-
-[node name="WinControls" type="HBoxContainer" parent="TopBar/HB"]
-theme_override_constants/separation = 4
-
-[node name="SkinBtn" type="Panel" parent="TopBar/HB/WinControls"]
-custom_minimum_size = Vector2(56, 22)
-theme_override_styles/panel = SubResource("btn_style")
-
-[node name="L" type="Label" parent="TopBar/HB/WinControls/SkinBtn"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "skin"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 10
-
-[node name="MinBtn" type="Panel" parent="TopBar/HB/WinControls"]
-custom_minimum_size = Vector2(22, 22)
-theme_override_styles/panel = SubResource("btn_style")
-
-[node name="L" type="Label" parent="TopBar/HB/WinControls/MinBtn"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "_"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 12
-
-[node name="MaxBtn" type="Panel" parent="TopBar/HB/WinControls"]
-custom_minimum_size = Vector2(22, 22)
-theme_override_styles/panel = SubResource("btn_style")
-
-[node name="L" type="Label" parent="TopBar/HB/WinControls/MaxBtn"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "[]"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 10
-
-[node name="CloseBtn" type="Panel" parent="TopBar/HB/WinControls"]
-custom_minimum_size = Vector2(22, 22)
-theme_override_styles/panel = SubResource("btn_style")
-
-[node name="L" type="Label" parent="TopBar/HB/WinControls/CloseBtn"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "x"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 12
-
 [node name="MinimapPanel" type="PanelContainer" parent="."]
+anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -200.0
-offset_top = 76.0
+offset_top = 12.0
 offset_right = -12.0
-offset_bottom = 290.0
+offset_bottom = 172.0
 theme_override_styles/panel = SubResource("panel_style")
 
 [node name="VB" type="VBoxContainer" parent="MinimapPanel"]
-theme_override_constants/separation = 6
-
-[node name="ServerLabel" type="Label" parent="MinimapPanel/VB"]
-text = "world . town34"
-horizontal_alignment = 1
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.7, 0.7, 0.85, 1)
-
-[node name="Map" type="Panel" parent="MinimapPanel/VB"]
-custom_minimum_size = Vector2(170, 130)
-theme_override_styles/panel = SubResource("inset_style")
-
-[node name="ToolIcons" type="HBoxContainer" parent="MinimapPanel/VB"]
-alignment = 1
+layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Btn1" type="Panel" parent="MinimapPanel/VB/ToolIcons"]
-custom_minimum_size = Vector2(22, 22)
-theme_override_styles/panel = SubResource("btn_style")
+[node name="InfoStrip" type="HBoxContainer" parent="MinimapPanel/VB"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
 
-[node name="L" type="Label" parent="MinimapPanel/VB/ToolIcons/Btn1"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "M"
-horizontal_alignment = 1
-vertical_alignment = 1
+[node name="MapNameLabel" type="Label" parent="MinimapPanel/VB/InfoStrip"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_font_sizes/font_size = 10
+text = "town34"
 
-[node name="Btn2" type="Panel" parent="MinimapPanel/VB/ToolIcons"]
-custom_minimum_size = Vector2(22, 22)
-theme_override_styles/panel = SubResource("btn_style")
-
-[node name="L" type="Label" parent="MinimapPanel/VB/ToolIcons/Btn2"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "?"
-horizontal_alignment = 1
-vertical_alignment = 1
+[node name="GeoLabel" type="Label" parent="MinimapPanel/VB/InfoStrip"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.85, 1, 1)
 theme_override_font_sizes/font_size = 10
+text = "0,0"
 
-[node name="Btn3" type="Panel" parent="MinimapPanel/VB/ToolIcons"]
-custom_minimum_size = Vector2(22, 22)
-theme_override_styles/panel = SubResource("btn_style")
-
-[node name="L" type="Label" parent="MinimapPanel/VB/ToolIcons/Btn3"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "H"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 10
-
-[node name="Btn4" type="Panel" parent="MinimapPanel/VB/ToolIcons"]
-custom_minimum_size = Vector2(22, 22)
-theme_override_styles/panel = SubResource("btn_style")
-
-[node name="L" type="Label" parent="MinimapPanel/VB/ToolIcons/Btn4"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "#"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 10
-
-[node name="WeatherLabel" type="Label" parent="MinimapPanel/VB"]
-text = "Clear"
-horizontal_alignment = 1
-theme_override_font_sizes/font_size = 11
+[node name="WeatherLabel" type="Label" parent="MinimapPanel/VB/InfoStrip"]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.85, 0.85, 0.95, 1)
+theme_override_font_sizes/font_size = 10
+text = "Clear"
 
-[node name="ChatPanel" type="PanelContainer" parent="."]
+[node name="TimeLabel" type="Label" parent="MinimapPanel/VB/InfoStrip"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.5, 1)
+theme_override_font_sizes/font_size = 10
+text = "D1 00:00"
+
+[node name="MapContainer" type="SubViewportContainer" parent="MinimapPanel/VB"]
+custom_minimum_size = Vector2(170, 130)
+layout_mode = 2
+mouse_filter = 2
+stretch = true
+
+[node name="MinimapViewport" type="SubViewport" parent="MinimapPanel/VB/MapContainer"]
+handle_input_locally = false
+size = Vector2i(172, 130)
+render_target_update_mode = 4
+
+[node name="MinimapCamera" type="Camera2D" parent="MinimapPanel/VB/MapContainer/MinimapViewport"]
+position = Vector2(400, 224)
+zoom = Vector2(0.21, 0.21)
+
+[node name="LogPanel" type="PanelContainer" parent="."]
+anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 12.0
@@ -274,86 +227,41 @@ offset_right = 360.0
 offset_bottom = -12.0
 theme_override_styles/panel = SubResource("panel_style")
 
-[node name="VB" type="VBoxContainer" parent="ChatPanel"]
+[node name="VB" type="VBoxContainer" parent="LogPanel"]
+layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Tabs" type="HBoxContainer" parent="ChatPanel/VB"]
+[node name="Tabs" type="HBoxContainer" parent="LogPanel/VB"]
+layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="T1" type="Panel" parent="ChatPanel/VB/Tabs"]
-custom_minimum_size = Vector2(46, 20)
-theme_override_styles/panel = SubResource("btn_style")
-
-[node name="L" type="Label" parent="ChatPanel/VB/Tabs/T1"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "All"
-horizontal_alignment = 1
-vertical_alignment = 1
+[node name="SystemTab" type="Button" parent="LogPanel/VB/Tabs"]
+custom_minimum_size = Vector2(70, 22)
+layout_mode = 2
+focus_mode = 0
+theme_override_styles/normal = ExtResource("2_tabnorm")
 theme_override_font_sizes/font_size = 10
+text = "System"
 
-[node name="T2" type="Panel" parent="ChatPanel/VB/Tabs"]
-custom_minimum_size = Vector2(46, 20)
-theme_override_styles/panel = SubResource("btn_style")
-
-[node name="L" type="Label" parent="ChatPanel/VB/Tabs/T2"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "World"
-horizontal_alignment = 1
-vertical_alignment = 1
+[node name="DebugTab" type="Button" parent="LogPanel/VB/Tabs"]
+custom_minimum_size = Vector2(70, 22)
+layout_mode = 2
+focus_mode = 0
+theme_override_styles/normal = ExtResource("2_tabnorm")
 theme_override_font_sizes/font_size = 10
+text = "Debug"
 
-[node name="T3" type="Panel" parent="ChatPanel/VB/Tabs"]
-custom_minimum_size = Vector2(46, 20)
-theme_override_styles/panel = SubResource("btn_style")
-
-[node name="L" type="Label" parent="ChatPanel/VB/Tabs/T3"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "Town"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 10
-
-[node name="T4" type="Panel" parent="ChatPanel/VB/Tabs"]
-custom_minimum_size = Vector2(46, 20)
-theme_override_styles/panel = SubResource("btn_style")
-
-[node name="L" type="Label" parent="ChatPanel/VB/Tabs/T4"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "Scene"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 10
-
-[node name="T5" type="Panel" parent="ChatPanel/VB/Tabs"]
-custom_minimum_size = Vector2(46, 20)
-theme_override_styles/panel = SubResource("btn_style")
-
-[node name="L" type="Label" parent="ChatPanel/VB/Tabs/T5"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "Party"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 10
-
-[node name="ChatBox" type="Panel" parent="ChatPanel/VB"]
+[node name="LogBox" type="RichTextLabel" parent="LogPanel/VB"]
+layout_mode = 2
 size_flags_vertical = 3
-theme_override_styles/panel = SubResource("inset_style")
-
-[node name="Hint" type="Label" parent="ChatPanel/VB/ChatBox"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "(chat placeholder)"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 11
-theme_override_colors/font_color = Color(0.5, 0.5, 0.55, 1)
+theme_override_colors/default_color = Color(0.85, 0.85, 0.9, 1)
+theme_override_font_sizes/normal_font_size = 11
+theme_override_styles/normal = SubResource("inset_style")
+bbcode_enabled = true
+scroll_following = true
 
 [node name="ActionStack" type="PanelContainer" parent="."]
+anchors_preset = 7
 anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
@@ -365,150 +273,529 @@ offset_bottom = -16.0
 theme_override_styles/panel = SubResource("panel_style")
 
 [node name="HB" type="HBoxContainer" parent="ActionStack"]
+layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Mall" type="Panel" parent="ActionStack/HB"]
-custom_minimum_size = Vector2(40, 36)
-theme_override_styles/panel = SubResource("btn_style")
+[node name="BtnTasks" type="Button" parent="ActionStack/HB"]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Tasks (T)"
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_font_sizes/font_size = 20
+text = "☰"
+flat = true
 
-[node name="L" type="Label" parent="ActionStack/HB/Mall"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "mall"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 10
+[node name="BtnCharacter" type="Button" parent="ActionStack/HB"]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Character (C)"
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_font_sizes/font_size = 20
+text = "☻"
+flat = true
 
-[node name="Social" type="Panel" parent="ActionStack/HB"]
-custom_minimum_size = Vector2(40, 36)
-theme_override_styles/panel = SubResource("btn_style")
+[node name="BtnMap" type="Button" parent="ActionStack/HB"]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Map (M)"
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_font_sizes/font_size = 20
+text = "⊕"
+flat = true
 
-[node name="L" type="Label" parent="ActionStack/HB/Social"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "social"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 10
+[node name="BtnSetting" type="Button" parent="ActionStack/HB"]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Settings (O)"
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_font_sizes/font_size = 20
+text = "⚙"
+flat = true
 
-[node name="Tasks" type="Panel" parent="ActionStack/HB"]
-custom_minimum_size = Vector2(40, 36)
-theme_override_styles/panel = SubResource("btn_style")
-
-[node name="L" type="Label" parent="ActionStack/HB/Tasks"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "tasks"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 10
-
-[node name="Rank" type="Panel" parent="ActionStack/HB"]
-custom_minimum_size = Vector2(40, 36)
-theme_override_styles/panel = SubResource("btn_style")
-
-[node name="L" type="Label" parent="ActionStack/HB/Rank"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "rank"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 10
-
-[node name="HotbarPanel" type="PanelContainer" parent="."]
+[node name="BagPanel" type="PanelContainer" parent="."]
+anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -456.0
-offset_top = -78.0
+offset_left = -440.0
+offset_top = -166.0
 offset_right = -12.0
 offset_bottom = -16.0
 theme_override_styles/panel = SubResource("panel_style")
 
-[node name="HB" type="HBoxContainer" parent="HotbarPanel"]
+[node name="VB" type="VBoxContainer" parent="BagPanel"]
+layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Slot1" type="PanelContainer" parent="HotbarPanel/HB"]
+[node name="HeldRow" type="HBoxContainer" parent="BagPanel/VB"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HeldBox" type="Panel" parent="BagPanel/VB/HeldRow"]
+custom_minimum_size = Vector2(34, 34)
+layout_mode = 2
+theme_override_styles/panel = ExtResource("5_heldbox")
+
+[node name="HeldIcon" type="TextureRect" parent="BagPanel/VB/HeldRow/HeldBox"]
+offset_left = 1.0
+offset_top = 1.0
+offset_right = 33.0
+offset_bottom = 33.0
+expand_mode = 1
+stretch_mode = 5
+
+[node name="UseBtn" type="Button" parent="BagPanel/VB/HeldRow"]
+custom_minimum_size = Vector2(36, 22)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 9
+text = "use"
+
+[node name="InfoBtn" type="Button" parent="BagPanel/VB/HeldRow"]
+custom_minimum_size = Vector2(36, 22)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 9
+text = "info"
+
+[node name="HB" type="GridContainer" parent="BagPanel/VB"]
+layout_mode = 2
+columns = 8
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+
+[node name="Slot1" type="Panel" parent="BagPanel/VB/HB"]
 custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+script = ExtResource("4_bagslot")
 theme_override_styles/panel = SubResource("inset_style")
 
-[node name="L" type="Label" parent="HotbarPanel/HB/Slot1"]
-text = "1
-shvl"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.92, 0.88, 0.78, 1)
+[node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot1"]
+layout_mode = 0
+offset_left = 3.0
+offset_top = 1.0
+offset_right = 24.0
+offset_bottom = 14.0
+theme_override_colors/font_color = Color(0.7, 0.65, 0.5, 1)
+theme_override_font_sizes/font_size = 9
+text = "1"
 
-[node name="Slot2" type="PanelContainer" parent="HotbarPanel/HB"]
+[node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot1"]
+visible = false
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 40.0
+offset_bottom = 40.0
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot1"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 32.0
+offset_right = 45.0
+offset_bottom = 46.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 9
+horizontal_alignment = 2
+
+[node name="Slot2" type="Panel" parent="BagPanel/VB/HB"]
 custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+script = ExtResource("4_bagslot")
 theme_override_styles/panel = SubResource("inset_style")
 
-[node name="L" type="Label" parent="HotbarPanel/HB/Slot2"]
-text = "2
-seed"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.92, 0.88, 0.78, 1)
+[node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot2"]
+layout_mode = 0
+offset_left = 3.0
+offset_top = 1.0
+offset_right = 24.0
+offset_bottom = 14.0
+theme_override_colors/font_color = Color(0.7, 0.65, 0.5, 1)
+theme_override_font_sizes/font_size = 9
+text = "2"
 
-[node name="Slot3" type="PanelContainer" parent="HotbarPanel/HB"]
+[node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot2"]
+visible = false
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 40.0
+offset_bottom = 40.0
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot2"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 32.0
+offset_right = 45.0
+offset_bottom = 46.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 9
+horizontal_alignment = 2
+
+[node name="Slot3" type="Panel" parent="BagPanel/VB/HB"]
 custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+script = ExtResource("4_bagslot")
 theme_override_styles/panel = SubResource("inset_style")
 
-[node name="L" type="Label" parent="HotbarPanel/HB/Slot3"]
-text = "3
-watr"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.92, 0.88, 0.78, 1)
+[node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot3"]
+layout_mode = 0
+offset_left = 3.0
+offset_top = 1.0
+offset_right = 24.0
+offset_bottom = 14.0
+theme_override_colors/font_color = Color(0.7, 0.65, 0.5, 1)
+theme_override_font_sizes/font_size = 9
+text = "3"
 
-[node name="Slot4" type="PanelContainer" parent="HotbarPanel/HB"]
+[node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot3"]
+visible = false
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 40.0
+offset_bottom = 40.0
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot3"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 32.0
+offset_right = 45.0
+offset_bottom = 46.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 9
+horizontal_alignment = 2
+
+[node name="Slot4" type="Panel" parent="BagPanel/VB/HB"]
 custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+script = ExtResource("4_bagslot")
 theme_override_styles/panel = SubResource("inset_style")
 
-[node name="L" type="Label" parent="HotbarPanel/HB/Slot4"]
-text = "4
-sckl"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.92, 0.88, 0.78, 1)
+[node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot4"]
+layout_mode = 0
+offset_left = 3.0
+offset_top = 1.0
+offset_right = 24.0
+offset_bottom = 14.0
+theme_override_colors/font_color = Color(0.7, 0.65, 0.5, 1)
+theme_override_font_sizes/font_size = 9
+text = "4"
 
-[node name="Slot5" type="PanelContainer" parent="HotbarPanel/HB"]
+[node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot4"]
+visible = false
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 40.0
+offset_bottom = 40.0
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot4"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 32.0
+offset_right = 45.0
+offset_bottom = 46.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 9
+horizontal_alignment = 2
+
+[node name="Slot5" type="Panel" parent="BagPanel/VB/HB"]
 custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+script = ExtResource("4_bagslot")
 theme_override_styles/panel = SubResource("inset_style")
 
-[node name="L" type="Label" parent="HotbarPanel/HB/Slot5"]
-text = "5
-pick"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 10
-theme_override_colors/font_color = Color(0.92, 0.88, 0.78, 1)
+[node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot5"]
+layout_mode = 0
+offset_left = 3.0
+offset_top = 1.0
+offset_right = 24.0
+offset_bottom = 14.0
+theme_override_colors/font_color = Color(0.7, 0.65, 0.5, 1)
+theme_override_font_sizes/font_size = 9
+text = "5"
 
-[node name="Slot6" type="PanelContainer" parent="HotbarPanel/HB"]
+[node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot5"]
+visible = false
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 40.0
+offset_bottom = 40.0
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot5"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 32.0
+offset_right = 45.0
+offset_bottom = 46.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 9
+horizontal_alignment = 2
+
+[node name="Slot6" type="Panel" parent="BagPanel/VB/HB"]
 custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+script = ExtResource("4_bagslot")
 theme_override_styles/panel = SubResource("inset_style")
 
-[node name="Slot7" type="PanelContainer" parent="HotbarPanel/HB"]
+[node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot6"]
+layout_mode = 0
+offset_left = 3.0
+offset_top = 1.0
+offset_right = 24.0
+offset_bottom = 14.0
+theme_override_colors/font_color = Color(0.7, 0.65, 0.5, 1)
+theme_override_font_sizes/font_size = 9
+text = "6"
+
+[node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot6"]
+visible = false
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 40.0
+offset_bottom = 40.0
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot6"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 32.0
+offset_right = 45.0
+offset_bottom = 46.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 9
+horizontal_alignment = 2
+
+[node name="Slot7" type="Panel" parent="BagPanel/VB/HB"]
 custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+script = ExtResource("4_bagslot")
 theme_override_styles/panel = SubResource("inset_style")
 
-[node name="Slot8" type="PanelContainer" parent="HotbarPanel/HB"]
+[node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot7"]
+layout_mode = 0
+offset_left = 3.0
+offset_top = 1.0
+offset_right = 24.0
+offset_bottom = 14.0
+theme_override_colors/font_color = Color(0.7, 0.65, 0.5, 1)
+theme_override_font_sizes/font_size = 9
+text = "7"
+
+[node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot7"]
+visible = false
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 40.0
+offset_bottom = 40.0
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot7"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 32.0
+offset_right = 45.0
+offset_bottom = 46.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 9
+horizontal_alignment = 2
+
+[node name="Slot8" type="Panel" parent="BagPanel/VB/HB"]
 custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+script = ExtResource("4_bagslot")
 theme_override_styles/panel = SubResource("inset_style")
 
-[node name="SettingsBtn" type="Panel" parent="HotbarPanel/HB"]
-custom_minimum_size = Vector2(28, 48)
-theme_override_styles/panel = SubResource("btn_style")
+[node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot8"]
+layout_mode = 0
+offset_left = 3.0
+offset_top = 1.0
+offset_right = 24.0
+offset_bottom = 14.0
+theme_override_colors/font_color = Color(0.7, 0.65, 0.5, 1)
+theme_override_font_sizes/font_size = 9
+text = "8"
 
-[node name="L" type="Label" parent="HotbarPanel/HB/SettingsBtn"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-text = "*"
-horizontal_alignment = 1
-vertical_alignment = 1
+[node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot8"]
+visible = false
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 40.0
+offset_bottom = 40.0
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot8"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 32.0
+offset_right = 45.0
+offset_bottom = 46.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 9
+horizontal_alignment = 2
+
+[node name="Slot9" type="Panel" parent="BagPanel/VB/HB"]
+custom_minimum_size = Vector2(48, 48)
+script = ExtResource("4_bagslot")
+theme_override_styles/panel = SubResource("inset_style")
+
+[node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot9"]
+visible = false
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 40.0
+offset_bottom = 40.0
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot9"]
+offset_left = 24.0
+offset_top = 32.0
+offset_right = 45.0
+offset_bottom = 46.0
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+horizontal_alignment = 2
+
+[node name="Slot10" type="Panel" parent="BagPanel/VB/HB"]
+custom_minimum_size = Vector2(48, 48)
+script = ExtResource("4_bagslot")
+theme_override_styles/panel = SubResource("inset_style")
+
+[node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot10"]
+visible = false
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 40.0
+offset_bottom = 40.0
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot10"]
+offset_left = 24.0
+offset_top = 32.0
+offset_right = 45.0
+offset_bottom = 46.0
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+horizontal_alignment = 2
+
+[node name="Slot11" type="Panel" parent="BagPanel/VB/HB"]
+custom_minimum_size = Vector2(48, 48)
+self_modulate = Color(1, 1, 1, 0.35)
+script = ExtResource("4_bagslot")
+theme_override_styles/panel = SubResource("inset_style")
+
+[node name="LockLabel" type="Label" parent="BagPanel/VB/HB/Slot11"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 36.0
+offset_bottom = 36.0
+text = "x"
 theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.7, 0.6, 0.5, 1)
+horizontal_alignment = 1
+
+[node name="Slot12" type="Panel" parent="BagPanel/VB/HB"]
+custom_minimum_size = Vector2(48, 48)
+self_modulate = Color(1, 1, 1, 0.35)
+script = ExtResource("4_bagslot")
+theme_override_styles/panel = SubResource("inset_style")
+
+[node name="LockLabel" type="Label" parent="BagPanel/VB/HB/Slot12"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 36.0
+offset_bottom = 36.0
+text = "x"
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.7, 0.6, 0.5, 1)
+horizontal_alignment = 1
+
+[node name="Slot13" type="Panel" parent="BagPanel/VB/HB"]
+custom_minimum_size = Vector2(48, 48)
+self_modulate = Color(1, 1, 1, 0.35)
+script = ExtResource("4_bagslot")
+theme_override_styles/panel = SubResource("inset_style")
+
+[node name="LockLabel" type="Label" parent="BagPanel/VB/HB/Slot13"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 36.0
+offset_bottom = 36.0
+text = "x"
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.7, 0.6, 0.5, 1)
+horizontal_alignment = 1
+
+[node name="Slot14" type="Panel" parent="BagPanel/VB/HB"]
+custom_minimum_size = Vector2(48, 48)
+self_modulate = Color(1, 1, 1, 0.35)
+script = ExtResource("4_bagslot")
+theme_override_styles/panel = SubResource("inset_style")
+
+[node name="LockLabel" type="Label" parent="BagPanel/VB/HB/Slot14"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 36.0
+offset_bottom = 36.0
+text = "x"
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.7, 0.6, 0.5, 1)
+horizontal_alignment = 1
+
+[node name="Slot15" type="Panel" parent="BagPanel/VB/HB"]
+custom_minimum_size = Vector2(48, 48)
+self_modulate = Color(1, 1, 1, 0.35)
+script = ExtResource("4_bagslot")
+theme_override_styles/panel = SubResource("inset_style")
+
+[node name="LockLabel" type="Label" parent="BagPanel/VB/HB/Slot15"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 36.0
+offset_bottom = 36.0
+text = "x"
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.7, 0.6, 0.5, 1)
+horizontal_alignment = 1
+
+[node name="Slot16" type="Panel" parent="BagPanel/VB/HB"]
+custom_minimum_size = Vector2(48, 48)
+self_modulate = Color(1, 1, 1, 0.35)
+script = ExtResource("4_bagslot")
+theme_override_styles/panel = SubResource("inset_style")
+
+[node name="LockLabel" type="Label" parent="BagPanel/VB/HB/Slot16"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 36.0
+offset_bottom = 36.0
+text = "x"
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.7, 0.6, 0.5, 1)
+horizontal_alignment = 1
+

@@ -33,15 +33,43 @@ const RETICLE_COLOR := Color(1, 1, 1, 0.9)
 const RETICLE_WIDTH := 2.0
 
 var reticle: Node2D
+var grid_overlay: Node2D
 
 
 func _ready() -> void:
-	print("[lmzy-godot spike] ready — solo farming + mining graybox")
-	print("controls: WASD/arrows = move | 1-5 = shovel/seed/water/sickle/pickaxe | SPACE/click = use")
+	Log.debug("Main ready — solo farming + mining graybox")
+	Log.debug("WASD = move | 1-5 = tools | SPACE/click = use")
+	Log.debug("G = grid | T = tasks | C = char | M = map | O = settings")
 	_setup_camera()
 	_paint_ground()
 	_setup_grid_overlay()
 	_setup_reticle()
+
+
+const _MENU_HOTKEYS := {
+	KEY_T: "tasks",
+	KEY_C: "char",
+	KEY_M: "map",
+	KEY_O: "settings",
+}
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	# Grid toggle is a world-state thing, lives here.
+	if event.keycode == KEY_G:
+		if grid_overlay != null:
+			grid_overlay.visible = not grid_overlay.visible
+			Log.debug("Grid %s" % ("on" if grid_overlay.visible else "off"))
+		return
+	# Menu hotkeys route through the HUD so keyboard + button click share a
+	# single dispatch point (HUD._on_action), making future overlay wiring
+	# a one-place change.
+	if event.keycode in _MENU_HOTKEYS:
+		var hud = get_tree().get_first_node_in_group("hud")
+		if hud != null:
+			hud._on_action(_MENU_HOTKEYS[event.keycode])
 
 
 func _paint_ground() -> void:
@@ -77,12 +105,12 @@ func _setup_camera() -> void:
 func _setup_grid_overlay() -> void:
 	# Grid lines for every tile boundary across the whole map. Drawn from
 	# Main (not Farm) so the overlay covers the full painted ground, not
-	# just the 12x8 farmable subset.
-	var overlay := Node2D.new()
-	overlay.z_index = 2
-	overlay.draw.connect(_draw_grid.bind(overlay))
-	add_child(overlay)
-	overlay.queue_redraw()
+	# just the 12x8 farmable subset. Toggled with G — see _unhandled_input.
+	grid_overlay = Node2D.new()
+	grid_overlay.z_index = 2
+	grid_overlay.draw.connect(_draw_grid.bind(grid_overlay))
+	add_child(grid_overlay)
+	grid_overlay.queue_redraw()
 
 
 func _draw_grid(c: CanvasItem) -> void:
