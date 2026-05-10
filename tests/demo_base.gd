@@ -32,6 +32,10 @@ var step_n := 0
 
 
 func _ready() -> void:
+	# Compress timings before instancing the world so any nodes that read
+	# Tuning at startup (Weather._ready) see the demo values.
+	_apply_demo_tuning()
+
 	world = MainScene.instantiate()
 	add_child(world)
 	await get_tree().process_frame
@@ -45,6 +49,19 @@ func _ready() -> void:
 
 	await _wait(1.0)
 	_run_demo()
+
+
+# Demo-time Tuning overrides — production game keeps the 60s defaults.
+# Compressing these makes the visual demos watchable in under 3 minutes
+# without losing any beats. The drop-expiry-by-walking-away scenario in
+# the mining demo is the one that actually needs the short lifetime;
+# everything else just feels snappier.
+#
+# Subclasses can override _apply_demo_tuning() to retune further.
+func _apply_demo_tuning() -> void:
+	Tuning.farm_hole_decay = 6.0           # was 60s — hole fills back in scenario
+	Tuning.drop_pickup_lifetime = 8.0      # was 60s — dropoff disappears
+	Tuning.drop_blink_last_seconds = 2.0   # was 10s — last 25% of life blinks
 
 
 # Override in concrete demos.

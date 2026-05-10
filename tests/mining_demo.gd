@@ -74,19 +74,18 @@ func _run_demo() -> void:
 	_set_step("only pickaxe yields drops here — counter unchanged")
 	await _wait(1.0)
 
-	# Scenario 5: mine a few drops on tile C and let them expire (in
-	# real game) — for the demo we just let them sit and walk away.
-	_set_status("Scenario 5: drops left unpickup'd — they blink and vanish at 60s (real game)")
+	# Scenario 5: drops left unpickup'd — blink in last 2s of life and vanish.
+	# Lifetime is Tuning.drop_pickup_lifetime (8s here, 60s in production).
+	_set_status("Scenario 5: drops left unpickup'd — blink in last %ds, then vanish at %ds (60s in real game)" % [int(Tuning.drop_blink_last_seconds), int(Tuning.drop_pickup_lifetime)])
 	_set_step("walk to tile C and mine 4 swings, then walk far away")
 	await _walk_to(t_c.global_position - Vector2(0, TILE_SIZE))
 	for i in range(4):
 		await _pickaxe_at(t_c.global_position)
 		await _wait(0.05)
-	_set_step("walk back to tile A and stay — drops on tile C will bob until pickup or expiry")
+	_set_step("walk back to tile A and stay — drops bob, then alpha-blink, then vanish")
 	await _walk_to(t0.global_position - Vector2(0, TILE_SIZE * 2.5))
-	await _wait(3.0)
-	_set_step("(in real game, last 10s of life would blink before despawn)")
-	await _wait(2.0)
+	# Stay long enough to see the full lifetime cycle: hover → blink → vanish.
+	await _wait(Tuning.drop_pickup_lifetime + 1.0)
 
 	_set_status("=== mining demo complete ===")
 	_set_step("close window or Cmd+Q to exit")

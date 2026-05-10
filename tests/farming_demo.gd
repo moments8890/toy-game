@@ -44,14 +44,13 @@ func _run_demo() -> void:
 	await _walk_to(_tile_world_pos(3, 3))
 	await _wait(0.5)
 
-	# Scenario 2: HOLE decay
-	_set_status("Scenario 2: HOLE fills back in after 60s if nothing planted")
+	# Scenario 2: HOLE decay (6s in demo via Tuning override; 60s in production)
+	_set_status("Scenario 2: HOLE fills back in after %ds if nothing planted (60s in real game)" % int(Tuning.farm_hole_decay))
 	_set_step("walk to tile (5,3) and dig")
 	await _use_tool_on_tile("shovel", 5, 3)
-	_set_step("fast-forward decay timer — watch the hole disappear")
-	farm.tiles[3][5].decay_timer = farm.tiles[3][5].DECAY_TIME - 5.0
+	_set_step("walk away — hole fills back in naturally at the decay timer")
 	await _walk_to(_tile_world_pos(2, 5), 3.0)
-	await _wait(6.0)
+	await _wait(Tuning.farm_hole_decay + 1.0)
 
 	# Scenario 3: dry-pause + re-water on tile (7, 3)
 	_set_status("Scenario 3: tile dries during growth, growth pauses until re-watered")
