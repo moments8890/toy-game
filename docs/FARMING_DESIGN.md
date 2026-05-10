@@ -22,8 +22,8 @@ back until the closed loop is shipped and playtested.
 
 What's playable today in `lmzy-godot/` as of 2026-05-09:
 
-- 12×8 grid of farm tiles (`Farm.tscn`, 96 total)
-- 4 tools: `hoe` / `seed` / `water` / `sickle` (number keys 1-4)
+- 12×8 grid of farm tiles (`Farm.tscn`, 96 total), centered in a 25×14 painted-grass map
+- 4 farming tools: `shovel` / `seed` / `water` / `sickle` (number keys 1-4). Pickaxe (key 5) belongs to mining — see `MINING_DESIGN.md`.
 - 4 directions, click-to-act + face-to-act
 - Single generic crop, 10g sell price
 - Sell with G
@@ -33,8 +33,8 @@ What's playable today in `lmzy-godot/` as of 2026-05-09:
 ```mermaid
 stateDiagram-v2
     [*] --> EMPTY
-    EMPTY   --> TILLED  : hoe
-    TILLED  --> SEEDED  : seed
+    EMPTY   --> HOLE    : shovel
+    HOLE    --> SEEDED  : seed
     SEEDED  --> WATERED : water
     WATERED --> GROWING : after 2s
     GROWING --> READY   : after 4s
@@ -57,11 +57,11 @@ Linear, no branching, no decay, no time pressure.
 
 ## 2. The closed-loop plan
 
-The current loop has no time pressure: a player can hoe, plant, water,
+The current loop has no time pressure: a player can dig, plant, water,
 walk away, return whenever, harvest. There is nothing keeping the player
 *at* the farm tending tiles.
 
-Pressure mechanics target the *setup* (TILLED) and *growth* (WATERED)
+Pressure mechanics target the *setup* (HOLE) and *growth* (WATERED)
 phases. READY is intentionally a stable, no-pressure state — the player
 chooses when to harvest. Less stressful than Stardew's harvest urgency;
 more like Animal Crossing's tend-and-rest rhythm.
@@ -70,8 +70,8 @@ more like Animal Crossing's tend-and-rest rhythm.
 
 | Stage | Mechanic | Source |
 |---|---|---|
-| EMPTY | Inert grass — no events | §3 option A |
-| TILLED | 60s decay → EMPTY | §2 Step 1 |
+| EMPTY | Untouched farmland — no events | §3 option A |
+| HOLE | 60s decay → EMPTY (hole fills back in) | §2 Step 1 |
 | SEEDED | Dry-pause (when WATERED dries here, no crows) | §2 Step 2 |
 | WATERED | 30s dries + rain auto-waters | §2 Step 2 + Step 3 |
 | GROWING | Multi-stage visual + pauses if dries | §2 Step 4 + Step 2 |
@@ -79,17 +79,17 @@ more like Animal Crossing's tend-and-rest rhythm.
 
 Ship in this order. Each is ~15-30 min of work.
 
-### Step 1 — Tilled tiles decay back to grass ✅ SHIPPED
+### Step 1 — Hole tiles fill back in ✅ SHIPPED
 
-**Why:** punishes pre-tilling the whole farm and forgetting. Forces tight hoe-then-plant rhythm.
+**Why:** punishes pre-digging the whole farm and forgetting. Forces a tight dig-then-plant rhythm.
 
 **Spec:**
-- TILLED tiles have a 60s decay timer (`FarmTile.DECAY_TIME`)
-- After 60s of inactivity, tile returns to EMPTY (grass)
-- Visual: tile fades from dirt-brown back to grass-green over the last 5s as a warning (`DECAY_FADE_START`)
-- Timer resets if any successful tool action fires on the tile (re-hoeing, planting)
+- HOLE tiles have a 60s decay timer (`FarmTile.DECAY_TIME`)
+- After 60s of inactivity, the hole fills in and the tile returns to EMPTY (untouched farmland)
+- Timer resets if any successful tool action fires on the tile (re-digging, planting)
+- No visual fade — both EMPTY and HOLE render farmland; the only difference is the dark hole-circle overlay during HOLE, which simply disappears on transition
 
-**Implementation:** `FarmTile.gd` `decay_timer` field, ticked in `_process` while `state == TILLED`, transition on threshold. Modulates sprite color toward grass during fade window in `_refresh_visual`.
+**Implementation:** `FarmTile.gd` `decay_timer` field, ticked in `_process` while `state == HOLE`, transition on threshold. Hole indicator is a small `_draw_hole()` Node2D child whose visibility is bound to `state == HOLE` in `_refresh_visual`.
 
 ### Step 2 — Watered tiles dry over time ✅ SHIPPED
 
@@ -120,7 +120,7 @@ game becomes a chore.
 - During rain: all SEEDED tiles auto-transition to WATERED; all WATERED
   tiles' dry timers freeze
 - Rain ends → dry timers resume from where they paused
-- No effect on TILLED, GROWING, READY states
+- No effect on HOLE, GROWING, READY states
 
 **State change:**
 - New `Weather.gd` autoload or scene-level node, owns the rain timer
@@ -176,9 +176,9 @@ want some crops to be perennials.
 ```mermaid
 stateDiagram-v2
     [*] --> EMPTY
-    EMPTY    --> TILLED   : hoe
-    TILLED   --> EMPTY    : 60s decay
-    TILLED   --> SEEDED   : seed
+    EMPTY    --> HOLE     : shovel
+    HOLE     --> EMPTY    : 60s decay (hole fills back in)
+    HOLE     --> SEEDED   : seed
     SEEDED   --> WATERED  : water (or rain)
     WATERED  --> SEEDED   : 30s dries (pre-sprout)
     WATERED  --> GROWING  : after 1.5s
@@ -191,7 +191,7 @@ Visual growth stages (small → medium → large plant) are renderer-side
 only; the state machine sees one `GROWING` state with internal `growth_progress`.
 
 Pressure budget per tile:
-- TILLED: plant within 60s or lose the work
+- HOLE: plant within 60s or lose the work
 - SEEDED / WATERED / GROWING_*: re-water every 30s, with rain as occasional reprieve
 - READY: harvest at your leisure (no time pressure)
 

@@ -2,7 +2,7 @@ extends Node2D
 
 # Painted farm tile — single generic crop, four-step closed loop from
 # FARMING_DESIGN.md §2:
-#   Step 1: TILLED tiles decay back to EMPTY after 60s
+#   Step 1: HOLE tiles decay back to EMPTY after 60s
 #   Step 2: WATERED/GROWING tiles dry over time; growth pauses while dry
 #   Step 3: Rain (Weather.gd) auto-waters tiles
 #   Step 4: GROWING is a single state with internal growth_progress;
@@ -14,14 +14,18 @@ extends Node2D
 # continuously across the grid (no visible per-tile repetition until
 # the whole 1024-px mat wraps).
 
-enum State { EMPTY, TILLED, SEEDED, WATERED, GROWING, READY }
+enum State { EMPTY, HOLE, SEEDED, WATERED, GROWING, READY }
 
 const TILE_SIZE := 32
 const MAT_SIZE := 1024  # both fill mats are 1024x1024
 
-var _grass_tex: Texture2D = preload("res://assets/tiles/grass_fill.png")
 var _farmland_tex: Texture2D = preload("res://assets/tiles/farmland_fill.png")
 var _watered_tex: Texture2D = preload("res://assets/tiles/watered_farmland.png")
+
+# Hole indicator: dark circle drawn on the tile when state == HOLE.
+const HOLE_RADIUS := 7.0
+const HOLE_COLOR := Color(0.10, 0.07, 0.04)
+const HOLE_RIM := Color(0.32, 0.24, 0.16, 0.6)
 
 # Crop overlay sprites — graybox placeholders, swap in real art by replacing
 # the PNG files. No code change needed.
@@ -36,7 +40,7 @@ var _crop_ready_tex: Texture2D = preload("res://assets/tiles/crop_ready.png")
 # the dry farmland until proper crop sprout/ready overlay sprites arrive.
 const STATE_TINT := {
 	State.EMPTY:   Color(1.0, 1.0, 1.0),
-	State.TILLED:  Color(1.0, 1.0, 1.0),
+	State.HOLE:  Color(1.0, 1.0, 1.0),
 	State.SEEDED:  Color(1.0, 1.0, 1.0),
 	State.WATERED: Color(1.0, 1.0, 1.0),
 	State.GROWING: Color(0.85, 1.0, 0.7),
@@ -48,20 +52,20 @@ const STATE_TINT := {
 # for the dry-pause mechanic to actually trigger during a normal grow. Otherwise
 # growth completes while the tile is still wet from the initial watering and
 # re-watering never matters.
-const DECAY_TIME := 60.0           # TILLED → EMPTY
+const DECAY_TIME := 60.0           # HOLE → EMPTY (hole fills back in)
 const WET_DURATION := 5.0          # how long a tile stays wet after watering/rain
 const WATERED_TO_GROWING := 1.5    # WATERED → GROWING transition delay
 const GROWING_TOTAL_TIME := 6.0    # total wet-time growth needs (must exceed WET_DURATION)
-const DECAY_FADE_START := 5.0      # last 5s of TILLED fade toward grass
 
 var state: State = State.EMPTY
 var grid_x := 0
 var grid_y := 0
 var sprite: Sprite2D
 var overlay: Sprite2D               # crop/seed overlay (Step 4 visual)
+var hole_indicator: Node2D          # dark circle shown only in HOLE state
 
 # Closed-loop timers
-var decay_timer := 0.0              # ticks while TILLED
+var decay_timer := 0.0              # ticks while HOLE
 var wetness_timer := 0.0            # > 0 means wet; ticks down each frame
 var watered_timer := 0.0            # ticks while WATERED, counts toward sprout
 var growth_progress := 0.0          # 0..1; only accumulates while GROWING and wet
@@ -90,17 +94,28 @@ func _ready() -> void:
 	overlay.visible = false
 	add_child(overlay)
 
+	hole_indicator = Node2D.new()
+	hole_indicator.visible = false
+	hole_indicator.draw.connect(_draw_hole.bind(hole_indicator))
+	add_child(hole_indicator)
+
 	_refresh_visual()
 
 
+func _draw_hole(c: CanvasItem) -> void:
+	var center := Vector2(TILE_SIZE * 0.5, TILE_SIZE * 0.5)
+	c.draw_circle(center, HOLE_RADIUS, HOLE_COLOR)
+	# Thin upper rim catches the eye and gives the circle a sense of depth.
+	c.draw_arc(center + Vector2(0, -1), HOLE_RADIUS, PI, TAU, 16, HOLE_RIM, 1.0)
+
+
 func _process(delta: float) -> void:
-	# Step 1 — TILLED decay
-	if state == State.TILLED:
+	# Step 1 — HOLE fills back in after DECAY_TIME if nothing planted.
+	if state == State.HOLE:
 		decay_timer += delta
 		if decay_timer >= DECAY_TIME:
 			_set_state(State.EMPTY)
 			return
-		_refresh_visual()  # for fade-toward-grass in last 5s
 
 	# WATERED counts toward sprout; wetness ticks down
 	elif state == State.WATERED:
@@ -129,7 +144,7 @@ func _set_state(new_state: State) -> void:
 	state = new_state
 	# Reset relevant timers on entry
 	match state:
-		State.TILLED:
+		State.HOLE:
 			decay_timer = 0.0
 		State.WATERED:
 			watered_timer = 0.0
@@ -144,30 +159,19 @@ func _set_state(new_state: State) -> void:
 
 
 func _refresh_visual() -> void:
-	# Background texture by state.
-	if state == State.EMPTY:
-		sprite.texture = _grass_tex
-	elif state == State.SEEDED:
-		sprite.texture = _watered_tex if is_wet() else _farmland_tex
-	elif state == State.WATERED:
+	# Background: farmland by default; wet variant during watered/growing
+	# while wetness lingers. Every state shows farmland — the farm plot
+	# always looks like a plot, the hole/seed/crop sits on top.
+	if state == State.WATERED:
 		sprite.texture = _watered_tex
-	elif state == State.GROWING:
-		sprite.texture = _watered_tex if is_wet() else _farmland_tex
+	elif (state == State.SEEDED or state == State.GROWING) and is_wet():
+		sprite.texture = _watered_tex
 	else:
-		sprite.texture = _farmland_tex if state != State.READY else _farmland_tex
+		sprite.texture = _farmland_tex
 
-	# Tint
-	var tint = STATE_TINT[state]
-	if state == State.TILLED:
-		# Fade toward grass-green in the last DECAY_FADE_START seconds
-		var remaining = DECAY_TIME - decay_timer
-		if remaining < DECAY_FADE_START:
-			var t = 1.0 - (remaining / DECAY_FADE_START)
-			tint = Color(1.0, 1.0, 1.0).lerp(Color(0.7, 0.95, 0.7), t * 0.5)
-	if state == State.READY:
-		tint = STATE_TINT[State.READY]
-	sprite.modulate = tint
+	sprite.modulate = STATE_TINT[state]
 
+	hole_indicator.visible = (state == State.HOLE)
 	_refresh_overlay()
 
 
@@ -175,7 +179,7 @@ func _refresh_overlay() -> void:
 	# Pick the right overlay texture for the current state. SEEDED shows
 	# the seed sprite; GROWING shows one of three growth-stage sprites
 	# based on growth_progress; READY shows the ripe crop sprite.
-	# Other states (EMPTY, TILLED, WATERED) show no overlay.
+	# Other states (EMPTY, HOLE) show no crop overlay.
 	var tex: Texture2D = null
 	match state:
 		State.SEEDED, State.WATERED:
@@ -203,15 +207,31 @@ func _refresh_overlay() -> void:
 		overlay.modulate = Color(1.0, 1.0, 1.0)
 
 
+# Pure query: would this tool do anything on this tile right now?
+# Used by the reticle to highlight only cells with a valid action.
+# Must stay in sync with the action gates in use_tool().
+func can_use_tool(tool_id: String) -> bool:
+	match tool_id:
+		"shovel":
+			return state == State.EMPTY
+		"seed":
+			return state == State.HOLE
+		"water":
+			return state == State.SEEDED or state == State.GROWING
+		"sickle":
+			return state == State.READY
+	return false
+
+
 # Returns true if the tool acted on the tile.
 func use_tool(tool_id: String) -> bool:
 	match tool_id:
-		"hoe":
+		"shovel":
 			if state == State.EMPTY:
-				_set_state(State.TILLED)
+				_set_state(State.HOLE)
 				return true
 		"seed":
-			if state == State.TILLED:
+			if state == State.HOLE:
 				_set_state(State.SEEDED)
 				return true
 		"water":
