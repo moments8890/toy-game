@@ -14,6 +14,7 @@ const MiningFieldScene = preload("res://scenes/MiningField.tscn")
 const DropScene = preload("res://scenes/Drop.tscn")
 const PlayerScene = preload("res://scenes/Player.tscn")
 const SkillRowScene = preload("res://scenes/SkillRow.tscn")
+const CharacterSheetScene = preload("res://scenes/CharacterSheet.tscn")
 
 # Pull constants from the scripts so tests stay in sync if those change.
 const FarmTileGd = preload("res://scripts/FarmTile.gd")
@@ -1054,5 +1055,20 @@ func _run_character_sheet_tests() -> void:
 		if level_text != "Lv 7": return "level: expected 'Lv 7', got '%s'" % level_text
 		if abs(bar_value - 42.0) > 0.001: return "bar: expected 42.0, got %f" % bar_value
 		if percent_text != "42%": return "percent: expected '42%%', got '%s'" % percent_text
+		return ""
+	)
+
+	_run("CharacterSheet starts hidden and toggle() flips visibility", func():
+		var sheet = CharacterSheetScene.instantiate()
+		add_child(sheet)
+		var initial: bool = sheet.visible
+		sheet.toggle()
+		var after_open: bool = sheet.visible
+		sheet.toggle()
+		var after_close: bool = sheet.visible
+		sheet.queue_free()
+		if initial != false: return "expected hidden initially, was visible"
+		if after_open != true: return "toggle should open, still hidden"
+		if after_close != false: return "toggle should close, still visible"
 		return ""
 	)
