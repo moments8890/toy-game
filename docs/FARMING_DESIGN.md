@@ -212,7 +212,7 @@ interesting decisions.
 | Stage | Possible events | Notes |
 |---|---|---|
 | **EMPTY** | Weeds spawn (must clear with sickle) | Adds chore loop |
-| | Rocks spawn (need pickaxe) | ✅ Shipped via Quarry — see `MINING_DESIGN.md` |
+| | Mining-vein terrain (need pickaxe) | ✅ Shipped via MiningField — see `MINING_DESIGN.md` |
 | | Wild flowers (free harvest) | Soft positive event |
 | **HOLE** | **Fills back in after 60s** | ✅ Step 1 of closed loop |
 | | Bird steals state | RNG, hard to balance |
@@ -337,4 +337,4 @@ Constraints to apply when adding new mechanics:
 | 2026-05-09 | Stage-event design pass. Picks: EMPTY=inert, TILLED=just-decay, SEEDED=just-dry, WATERED=dry+rain, GROWING=multi-stage, READY=stable. Wither, crows, fertility, quality, reharvest all deferred. Closed loop now Steps 1-4 (decay, dry, rain, multi-stage growth). |
 | 2026-05-09 | Reframed multi-stage growth as presentation only (single GROWING state with `growth_progress` float). Sub-stages had no gameplay difference, so separate states were overengineering. State machine simpler; visuals unchanged. |
 | 2026-05-09 | **Closed loop §2 Steps 1–4 SHIPPED.** FarmTile decay + wetness + rain + multi-stage visual all live. 4 graybox tool sprites + 5 crop overlay sprites added. 18 tests passing (`run-tests.sh`). Visual integration demo (`run-demo.sh`) drives the real Player through every scenario. Constants tuned: `WET_DURATION = 5s`, `GROWING_TOTAL_TIME = 6s` (so dry-pause actually triggers). |
-| 2026-05-09 | **Loop rename: TILLED → HOLE, hoe → shovel.** EMPTY now renders farmland (not grass) so the farmable plot reads as a plot at a glance. Step 1's "fade-toward-grass" warning removed (both EMPTY and HOLE show farmland; only the dark hole-circle overlay differs). Decay semantics unchanged — hole still fills back in after 60s. Closed loop is now `EMPTY → HOLE → SEEDED → WATERED → GROWING → READY → EMPTY`. Pickaxe (key 5) added for the parallel Quarry/mining loop, scoped in `MINING_DESIGN.md` rather than here. |
+| 2026-05-09 | **Loop rename: TILLED → HOLE, hoe → shovel.** EMPTY now renders farmland (not grass) so the farmable plot reads as a plot at a glance. Step 1's "fade-toward-grass" warning removed (both EMPTY and HOLE show farmland; only the dark hole-circle overlay differs). Decay semantics unchanged — hole still fills back in after 60s. Closed loop is now `EMPTY → HOLE → SEEDED → WATERED → GROWING → READY → EMPTY`. Pickaxe (key 5) added for the parallel mining loop (terrain veins), scoped in `MINING_DESIGN.md` rather than here. |

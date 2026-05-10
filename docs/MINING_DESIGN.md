@@ -3,10 +3,13 @@
 Design source-of-truth for the lmzy mining loop. Mirrors `FARMING_DESIGN.md`
 in shape — closed-loop spec, state machine, deferrals, changelog.
 
-> **Status (2026-05-09):** 🔄 Mining model rewritten after the first
-> spike. Original rock-object + respawn model retired; replaced with
-> **terrain-based veins** that yield drops on each swing. Spike
-> implementation in progress against the new model.
+> **Status (2026-05-09):** ✅ Closed loop §2 Steps 1–3 SHIPPED under
+> the **terrain-based vein** model. `MiningField.gd` (5×4 patch east of
+> farm) + `MiningTile.gd` (inert, drop-table-backed) + pickaxe + 3-ore
+> HUD. 27/27 tests passing (9 mining + 18 farming, `./run-tests.sh`);
+> `./run-mining-demo.sh` walks the player through every scenario.
+> Original rock-object + respawn model from the first spike has been
+> retired — see §9 changelog.
 
 > **Scope note:** Economics deferred to `ECONOMICS_DESIGN.md`. This doc
 > covers the mining loop *only* — vein layout, drop tables, swing
@@ -68,7 +71,7 @@ respawn — the ground is just always there to be mined.
 
 Three steps to the spike's closed loop:
 
-### Step 1 — Mining tiles as terrain (parallel to farm tiles)
+### Step 1 — Mining tiles as terrain (parallel to farm tiles) ✅ SHIPPED
 
 **Why:** the player walks *to a place* to mine, just as they walk to
 the farm to plant. Treating mining as terrain (not scattered objects)
@@ -89,7 +92,7 @@ without state/timers. `_ready` paints a stone-ground texture. The
 field's drop-table is owned at the field level (not per tile) for the
 spike, since v1 has only one vein type.
 
-### Step 2 — Pickaxe yields one drop per swing
+### Step 2 — Pickaxe yields one drop per swing ✅ SHIPPED
 
 **Why:** completes the input → output loop. Without an output, there's
 no game.
@@ -107,7 +110,7 @@ no game.
 defers to `field.roll_drop()`. Player listens, increments the right
 counter, emits signal.
 
-### Step 3 — HUD reflects ore counters
+### Step 3 — HUD reflects ore counters ✅ SHIPPED
 
 **Why:** visible accumulation. Without seeing the counters move, the
 loop isn't readable.
@@ -256,3 +259,4 @@ mining-specific rule:
 | 2026-05-09 | Initial doc (rock-object + respawn model). Closed-loop plan (Steps 1–3): multi-hit break, respawn timer, stone drop. Single ore type, scatter on farm map. **Retired below.** |
 | 2026-05-09 | **Closed loop §2 Steps 1–3 SHIPPED** under rock-object model. `OreRock.gd` + `Quarry.gd` + pickaxe in `Player.gd`. 8 mining tests + visual demo Scenario 5. **Retired below.** |
 | 2026-05-09 | **Mining model rewritten** to terrain-based veins after design pass. Picks: terrain (not objects), region veins (not per-tile), one mixed vein type, no depletion, +1 drop per swing, three ore types (rock/iron/copper). All previous "rock + crack + respawn" code retired. New design in §2 Steps 1-3 above. |
+| 2026-05-09 | **Closed loop §2 Steps 1–3 SHIPPED** under the new model. `MiningField.gd` + `MiningTile.gd` + 3-ore HUD + reticle update. Player.ore = `{rock, iron, copper}`, `ore_changed(ore_id, count)` signal. 9 new mining tests (27/27 total) including 2000-swing distribution check + 200-swing no-depletion check. `mining_demo.gd` rewritten with 4 scenarios. `OreRock.gd`/`Quarry.gd`/crack PNGs deleted. |
