@@ -58,6 +58,8 @@ Tab strip from the reference is **not** carried over; with 庄园 dropped, only 
 New files:
 - `scenes/CharacterSheet.tscn` — the overlay scene
 - `scripts/CharacterSheet.gd` — controller
+- `scenes/SkillRow.tscn` — single-skill widget (instanced 6× into the grid)
+- `scripts/SkillRow.gd` — widget controller
 
 `CharacterSheet.tscn` is **a child of `HUD.tscn`** (instanced under the existing `CanvasLayer`), hidden by default (`visible = false`). Lives in the same canvas layer so the existing HUD bag + log + minimap render behind it; the scrim sits between HUD and sheet.
 
@@ -69,7 +71,7 @@ HUD (CanvasLayer)
     └── Panel (centered, ~520×460)
         ├── HeaderRow (title label "角色 / Character" + CloseBtn)
         ├── IdentityHB
-        │   ├── Avatar (Panel, reuses HUD avatar styling at 96×96)
+        │   ├── Avatar (Panel, 96×96 — uses character_sheet_avatar.tres)
         │   └── IdentityVB
         │       ├── NicknameRow (label + value)
         │       ├── LevelExpRow ("Lv {n}" badge + EXP ProgressBar)
@@ -78,11 +80,20 @@ HUD (CanvasLayer)
         │       └── TitleRow (称号 label + value)
         ├── HSeparator
         ├── SkillsHeader (label "技能 / Skills")
-        └── SkillsGrid (GridContainer, columns=2, 6 SkillRow children)
-            └── SkillRow (HBox: glyph label + name label + Lv label + ProgressBar + % label)
+        └── SkillsGrid (GridContainer, columns=2)
+            └── (6× SkillRow.tscn instances, added at runtime from SKILLS list)
+
+SkillRow.tscn root: HBoxContainer
+  ├── Glyph (Label, single-glyph stand-in — swap to TextureRect when art lands)
+  ├── Name (Label, e.g. "种植")
+  ├── LevelLabel (Label, e.g. "Lv 0")
+  ├── Bar (ProgressBar — uses progress_bar_bg/fill .tres)
+  └── PercentLabel (Label, e.g. "0%")
 ```
 
-`SkillRow` is a small reusable block defined inline in the scene (no separate `.tscn`) — six instances, populated from a hardcoded list in `CharacterSheet.gd`.
+`SkillRow` is **its own scene** (`scenes/SkillRow.tscn` + `scripts/SkillRow.gd`) — six instances added to `SkillsGrid` in `CharacterSheet.gd._ready()`, configured from the `SKILLS` list. Promoting it to its own scene means swapping a glyph Label for a TextureRect (when skill-icon art lands) is **one edit** that propagates to all six rows. Same applies to row-level styling and ProgressBar theming.
+
+`SkillRow.gd` exposes a single `configure(id: String, glyph: String, name_text: String, level: int, percent: float)` method. The scene's children (`Glyph`, `Name`, `LevelLabel`, `Bar`, `PercentLabel`) are `@onready` references; `configure()` writes them. Initial scene state shows placeholder values so the row renders correctly when opened in the editor.
 
 ## Data wiring
 
@@ -134,6 +145,37 @@ Add a `toggle_character_sheet` input action to `project.godot` bound to `KEY_C`.
 
 This binding lives on the sheet itself (not HUD or Player) so its lifetime is scoped to the overlay and HUD doesn't grow more responsibilities.
 
+## UI asset substitution
+
+The character sheet is a wireframe today; final art lands later. Every visual surface must be swappable to image-based assets **without editing scene structure or code**. The contract:
+
+**Rule 1 — All StyleBoxes are external `.tres` files in `assets/ui/styles/`.** No inline `SubResource StyleBoxFlat` declarations in `CharacterSheet.tscn` or `SkillRow.tscn`. Scenes reference them via `[ext_resource type="StyleBox" path="..."]` + `theme_override_styles/<slot> = ExtResource(...)`. This matches the existing log-tab pattern (`log_tab_normal.tres`, `log_tab_active.tres`) — the HUD's other inline styles (`panel_style`, `avatar_round`, etc.) are an anti-pattern we're not extending.
+
+When art lands: open each `.tres` in the editor, change `[gd_resource type="StyleBoxFlat"]` to `[gd_resource type="StyleBoxTexture"]`, point it at a 9-patch PNG, save. Zero code/scene changes; everything that referenced it picks up the new look.
+
+**Rule 2 — Image content slots are TextureRect-ready via component isolation.** Skill glyphs use a Label today (`text = "❀"`) inside `SkillRow.tscn`. When skill-icon art lands, the Label is replaced with a TextureRect in `SkillRow.tscn` — one edit, six rows update. Same for the avatar Panel: when portrait art lands, add a TextureRect child to the Avatar Panel and assign the texture; the stylebox stays as the frame.
+
+**Rule 3 — ProgressBars use external StyleBoxes for `background` and `fill`.** Same swap pattern — convert each `.tres` to StyleBoxTexture later. The current default Godot ProgressBar look is acceptable for v1 if we externalize the styles up front; we can leave them styled minimally (matching the existing HUD bars) and refine in art pass.
+
+**Rule 4 — Layout uses Containers, not absolute offsets.** All positioning via VBox/HBox/GridContainer + `size_flags`. Asset swaps that change intrinsic sizes (e.g., a wider avatar portrait) reflow naturally instead of clipping. The exception is the centered overlay placement itself, which uses anchors (`anchors_preset = 8` / center) — that's structural, not content.
+
+### `.tres` files to create (all under `assets/ui/styles/`)
+
+| File                               | Used by                                           |
+|------------------------------------|---------------------------------------------------|
+| `character_sheet_panel.tres`       | Main panel background                             |
+| `character_sheet_scrim.tres` *(opt)* | Scrim — actually a `ColorRect`; only needed if we later want a vignette texture instead of flat alpha. Skip for v1. |
+| `character_sheet_avatar.tres`      | Avatar Panel (round frame)                        |
+| `character_sheet_level_badge.tres` | "Lv N" badge chip                                 |
+| `character_sheet_close_btn.tres`   | Close button                                      |
+| `progress_bar_bg.tres`             | All ProgressBars (EXP, energy, skills) background |
+| `progress_bar_fill.tres`           | All ProgressBars fill                             |
+| `skill_row_panel.tres` *(opt)*     | Optional row background — skip if rows are flat   |
+
+All scenes (`CharacterSheet.tscn`, `SkillRow.tscn`) declare `ExtResource` headers for these and reference them via `theme_override_styles/<slot>`. **No inline SubResources for any of the above.**
+
+The two ProgressBar styles (`progress_bar_bg.tres`, `progress_bar_fill.tres`) are deliberately generic — future overlays reuse them. If a designer later wants per-context bars (energy red, exp blue, skill green), we add tinted variants then.
+
 ## Edge cases
 
 - **Energy changes while sheet is open** — the `energy_changed` connection updates the bar in-place; no special handling.
@@ -161,9 +203,21 @@ Stubbed values (level/exp/gold/skills) get a single render-correctness test: ope
 
 ## Files touched
 
-**New:**
+**New scenes / scripts:**
 - `scenes/CharacterSheet.tscn`
 - `scripts/CharacterSheet.gd`
+- `scenes/SkillRow.tscn`
+- `scripts/SkillRow.gd`
+
+**New style resources** (all `assets/ui/styles/`, see "UI asset substitution"):
+- `character_sheet_panel.tres`
+- `character_sheet_avatar.tres`
+- `character_sheet_level_badge.tres`
+- `character_sheet_close_btn.tres`
+- `progress_bar_bg.tres`
+- `progress_bar_fill.tres`
+
+**New tests:**
 - `tests/test_character_sheet_open_close.gd`
 - `tests/test_character_sheet_energy_wiring.gd`
 
