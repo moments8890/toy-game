@@ -31,8 +31,10 @@ func _run_demo() -> void:
 
 	_set_step("watch growth — re-water if dries")
 	var tile = farm.tiles[3][3]
-	while tile.state == FarmTileGd.State.GROWING:
-		if not tile.is_wet():
+	# Wait for READY — using `while state == GROWING` would exit the loop
+	# immediately, since the tile is still WATERED for 1.5s before sprouting.
+	while tile.state != FarmTileGd.State.READY:
+		if tile.state == FarmTileGd.State.GROWING and not tile.is_wet():
 			await _use_tool_on_tile("water", 3, 3)
 		await _wait(0.3)
 
@@ -65,8 +67,8 @@ func _run_demo() -> void:
 
 	_set_step("come back, re-water — growth resumes")
 	var tile2 = farm.tiles[3][7]
-	while tile2.state == FarmTileGd.State.GROWING:
-		if not tile2.is_wet():
+	while tile2.state != FarmTileGd.State.READY:
+		if tile2.state == FarmTileGd.State.GROWING and not tile2.is_wet():
 			await _use_tool_on_tile("water", 7, 3)
 		else:
 			await _wait(0.3)
