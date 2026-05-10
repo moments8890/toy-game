@@ -13,6 +13,7 @@ const FarmTileScene = preload("res://scenes/FarmTile.tscn")
 const MiningFieldScene = preload("res://scenes/MiningField.tscn")
 const DropScene = preload("res://scenes/Drop.tscn")
 const PlayerScene = preload("res://scenes/Player.tscn")
+const SkillRowScene = preload("res://scenes/SkillRow.tscn")
 
 # Pull constants from the scripts so tests stay in sync if those change.
 const FarmTileGd = preload("res://scripts/FarmTile.gd")
@@ -38,6 +39,7 @@ func _ready() -> void:
 	_run_drop_tests()
 	_run_world_clock_tests()
 	_run_energy_tests()
+	_run_character_sheet_tests()
 
 	print()
 	print("=" .repeat(50))
@@ -1030,5 +1032,27 @@ func _run_energy_tests() -> void:
 			return "third tile should be HOLE after recovery"
 		if energy_after_third != expected_after_eat - Tuning.energy_cost_shovel:
 			return "expected energy=%d after third swing, got %d" % [expected_after_eat - Tuning.energy_cost_shovel, energy_after_third]
+		return ""
+	)
+
+
+func _run_character_sheet_tests() -> void:
+	print("[character sheet]")
+
+	_run("SkillRow.configure sets glyph, name, level, percent labels", func():
+		var row = SkillRowScene.instantiate()
+		add_child(row)
+		row.configure("planting", "❀", "种植", 7, 0.42)
+		var glyph_text: String = row.get_node("Glyph").text
+		var name_text: String = row.get_node("Name").text
+		var level_text: String = row.get_node("LevelLabel").text
+		var bar_value: float = row.get_node("Bar").value
+		var percent_text: String = row.get_node("PercentLabel").text
+		row.queue_free()
+		if glyph_text != "❀": return "glyph: expected '❀', got '%s'" % glyph_text
+		if name_text != "种植": return "name: expected '种植', got '%s'" % name_text
+		if level_text != "Lv 7": return "level: expected 'Lv 7', got '%s'" % level_text
+		if abs(bar_value - 42.0) > 0.001: return "bar: expected 42.0, got %f" % bar_value
+		if percent_text != "42%": return "percent: expected '42%%', got '%s'" % percent_text
 		return ""
 	)
