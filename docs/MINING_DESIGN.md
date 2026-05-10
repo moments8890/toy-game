@@ -252,7 +252,51 @@ mining-specific rule:
 
 ---
 
-## 9. Changelog
+## 9. Comparison vs 浪漫庄园 reference
+
+The GDD locks LMZY's mining mechanic to 浪漫庄园 lineage (`GDD.md`
+§1: *"v1 trims the 9 skill trees down to 2: 种植 + 开采"*). Side-by-side
+of what the reference does vs what the spike currently ships:
+
+| Aspect | 浪漫庄园 | Current spike (2026-05-09) | Status |
+|---|---|---|---|
+| Tool acquisition | Bought from town NPC `工具小贩`, tiered (`石矿锄` → higher tiers) | Free, single tier | ❌ Defer — needs NPC + economy |
+| Tool selection | Click pickaxe in inventory → icon appears above character's head | Press `5` → pickaxe sprite shown only during swing | ⚠️ Different paradigm; persistent "tool ready" head icon missing |
+| Mining target | Click "gray-white" mining terrain (`灰白色矿场地型`) | Click mining tile (gray) | ✅ Match |
+| Drop behavior | Ore **spawns on the ground** as a pickup-able item | Auto-credits to player's `ore` dict on swing | ❌ Closing — switch to ground-drop, see `DROP_SYSTEM.md` |
+| Drop lifetime | **60s on the ground**, then despawns | N/A (no drop entity) | ❌ Closing — `DROP_SYSTEM.md` §2 |
+| Pickup interaction | Walk-over OR left-click OR right-click context | None (auto-credit) | ❌ Closing — `DROP_SYSTEM.md` §2 |
+| Stacking | Same-type ores stack in inventory | Single counter per type | ✅ Functionally equivalent |
+| **蓄力开采 (charge mining)** | Hold left-click → stars appear → release for 2× drops | Single tap, fixed +1 drop | ⏳ Defer until pickaxe tiers land (charge bonus is tier-scaled in reference) |
+| Tier scaling | Higher pickaxe = more charge stars + more drops | Single pickaxe, fixed yield | ⏳ Defer — pairs with NPC shop |
+
+Legend: ✅ match · ⚠️ paradigm difference, low priority · ❌ gap being
+closed in the next pass · ⏳ gap accepted as DEFERRED with reason.
+
+### Resolution path
+
+The biggest reference-feel gap is **drops on the ground**, not any of
+the higher-tier features. Closing that one gap delivers the bulk of
+the 浪漫庄园 mining feel:
+
+- Visual feedback per swing (you see what dropped)
+- Walk-back beat (the haul has spatial presence)
+- 60s gentle anti-AFK pressure
+
+Decision (2026-05-09): **adopt ground-drop + 60s pickup as a
+cross-cutting system shared by every gathering loop** (mining, farming
+harvest, future chopping/foraging/fishing). Spec lives in
+`DROP_SYSTEM.md`; mining and farming both reference it for their
+output side. Implementation pass follows this design pass.
+
+The remaining gaps (charge mining, pickaxe tiers, NPC shop, persistent
+tool-ready head icon) defer until either an economy system lands
+(NPCs, shops, gold sinks) or a UX polish pass. They're tracked in §6
+roadmap.
+
+---
+
+## 10. Changelog
 
 | Date | Change |
 |---|---|
@@ -260,3 +304,4 @@ mining-specific rule:
 | 2026-05-09 | **Closed loop §2 Steps 1–3 SHIPPED** under rock-object model. `OreRock.gd` + `Quarry.gd` + pickaxe in `Player.gd`. 8 mining tests + visual demo Scenario 5. **Retired below.** |
 | 2026-05-09 | **Mining model rewritten** to terrain-based veins after design pass. Picks: terrain (not objects), region veins (not per-tile), one mixed vein type, no depletion, +1 drop per swing, three ore types (rock/iron/copper). All previous "rock + crack + respawn" code retired. New design in §2 Steps 1-3 above. |
 | 2026-05-09 | **Closed loop §2 Steps 1–3 SHIPPED** under the new model. `MiningField.gd` + `MiningTile.gd` + 3-ore HUD + reticle update. Player.ore = `{rock, iron, copper}`, `ore_changed(ore_id, count)` signal. 9 new mining tests (27/27 total) including 2000-swing distribution check + 200-swing no-depletion check. `mining_demo.gd` rewritten with 4 scenarios. `OreRock.gd`/`Quarry.gd`/crack PNGs deleted. |
+| 2026-05-09 | **浪漫庄园 reference comparison** (§9 added) and **drop-on-ground decision committed** as a cross-cutting system. Auto-credit replaced with `DROP_SYSTEM.md` ground-drop + 60s pickup pattern in the next impl pass. Mining drops, farming harvest, and future gathering loops all share the same Drop/pickup mechanic. Charge mining (蓄力) + pickaxe tiers + NPC shop deferred until economy lands. |

@@ -16,6 +16,15 @@ back until the closed loop is shipped and playtested.
 > farming loop should feel complete and pressuring on its own merits;
 > economics is the layer that gives long-term progression on top.
 
+> **Harvest output migration (2026-05-09):** sickle currently
+> auto-credits `+1 crops` to the player on a successful harvest. After
+> the 浪漫庄园 reference comparison, every gathering loop in lmzy is
+> moving to **ground-drop + 60s pickup** — see `DROP_SYSTEM.md`. The
+> sickle action will spawn a crop drop entity at the harvested tile;
+> the player walks over to pick it up. This is a cross-cutting change
+> shared with mining; FarmTile state machine is unaffected, only the
+> output side changes. Implementation in a follow-up pass.
+
 ---
 
 ## 1. Current state (graybox baseline)
@@ -338,3 +347,4 @@ Constraints to apply when adding new mechanics:
 | 2026-05-09 | Reframed multi-stage growth as presentation only (single GROWING state with `growth_progress` float). Sub-stages had no gameplay difference, so separate states were overengineering. State machine simpler; visuals unchanged. |
 | 2026-05-09 | **Closed loop §2 Steps 1–4 SHIPPED.** FarmTile decay + wetness + rain + multi-stage visual all live. 4 graybox tool sprites + 5 crop overlay sprites added. 18 tests passing (`run-tests.sh`). Visual integration demo (`run-demo.sh`) drives the real Player through every scenario. Constants tuned: `WET_DURATION = 5s`, `GROWING_TOTAL_TIME = 6s` (so dry-pause actually triggers). |
 | 2026-05-09 | **Loop rename: TILLED → HOLE, hoe → shovel.** EMPTY now renders farmland (not grass) so the farmable plot reads as a plot at a glance. Step 1's "fade-toward-grass" warning removed (both EMPTY and HOLE show farmland; only the dark hole-circle overlay differs). Decay semantics unchanged — hole still fills back in after 60s. Closed loop is now `EMPTY → HOLE → SEEDED → WATERED → GROWING → READY → EMPTY`. Pickaxe (key 5) added for the parallel mining loop (terrain veins), scoped in `MINING_DESIGN.md` rather than here. |
+| 2026-05-09 | **Harvest output → ground-drop migration committed** (impl deferred). Driven by 浪漫庄园 reference comparison in `MINING_DESIGN.md` §9. Sickle on READY tile will spawn a crop drop entity at the tile (60s pickup window); walking over picks up. Cross-cutting design shared with mining + future gathering loops in `DROP_SYSTEM.md`. FarmTile state machine unaffected — only the credit-on-pickup wire changes. |
