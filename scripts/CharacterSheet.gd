@@ -39,6 +39,8 @@ const SkillRowScene := preload("res://scenes/SkillRow.tscn")
 @onready var energy_value: Label = $Panel/VB/IdentityHB/IdentityVB/EnergyRow/EnergyValue
 @onready var title_value: Label = $Panel/VB/IdentityHB/IdentityVB/TitleRow/Value
 @onready var skills_grid: GridContainer = $Panel/VB/SkillsGrid
+@onready var close_btn: Button = $Panel/VB/HeaderRow/CloseBtn
+@onready var scrim: ColorRect = $Scrim
 
 
 func _ready() -> void:
@@ -47,6 +49,8 @@ func _ready() -> void:
 	_populate_skills()
 	Stats.energy_changed.connect(_on_energy_changed)
 	_on_energy_changed(Stats.energy, Stats.max_energy)
+	close_btn.pressed.connect(_on_close_pressed)
+	scrim.gui_input.connect(_on_scrim_input)
 
 
 func toggle() -> void:
@@ -75,3 +79,22 @@ func _on_energy_changed(value: int, max_value: int) -> void:
 	energy_bar.max_value = float(max_value)
 	energy_bar.value = float(value)
 	energy_value.text = "%d/%d" % [value, max_value]
+
+
+func _on_close_pressed() -> void:
+	visible = false
+
+
+func _on_scrim_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		visible = false
+
+
+# Esc closes the sheet when it's visible. Built-in action `ui_cancel` covers
+# Esc; consume the event so it doesn't propagate (e.g. to a future pause menu).
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event.is_action_pressed("ui_cancel"):
+		visible = false
+		accept_event()

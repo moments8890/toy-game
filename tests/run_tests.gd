@@ -1149,3 +1149,32 @@ func _run_character_sheet_tests() -> void:
 			return "post-spend text: got '%s'" % post_text
 		return ""
 	)
+
+	_run("CharacterSheet CloseBtn press closes the sheet", func():
+		var sheet = CharacterSheetScene.instantiate()
+		add_child(sheet)
+		sheet.toggle()  # open
+		var pre: bool = sheet.visible
+		var close_btn: Button = sheet.get_node("Panel/VB/HeaderRow/CloseBtn")
+		close_btn.pressed.emit()
+		var post: bool = sheet.visible
+		sheet.queue_free()
+		if pre != true: return "expected sheet open before close, was hidden"
+		if post != false: return "expected sheet closed after CloseBtn, still visible"
+		return ""
+	)
+
+	_run("CharacterSheet scrim left-click closes the sheet", func():
+		var sheet = CharacterSheetScene.instantiate()
+		add_child(sheet)
+		sheet.toggle()  # open
+		var scrim: ColorRect = sheet.get_node("Scrim")
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = true
+		scrim.gui_input.emit(event)
+		var post: bool = sheet.visible
+		sheet.queue_free()
+		if post != false: return "expected sheet closed after scrim click, still visible"
+		return ""
+	)
