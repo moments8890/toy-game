@@ -32,6 +32,10 @@ var farm_growth_total: float = 6.0           # total wet-time growth needs
 var weather_rain_period: float = 90.0        # time between rain events
 var weather_rain_duration: float = 20.0      # how long each rain lasts
 
+# World clock (GDD §3): real-minutes per in-game day. 12 is the v1 spec
+# rate; tests/demos set this lower to compress hours into seconds.
+var world_day_real_minutes: float = 12.0
+
 
 func _ready() -> void:
 	_load_json(CONFIG_PATH)
@@ -73,6 +77,7 @@ func snapshot() -> Dictionary:
 		"farm_growth_total": farm_growth_total,
 		"weather_rain_period": weather_rain_period,
 		"weather_rain_duration": weather_rain_duration,
+		"world_day_real_minutes": world_day_real_minutes,
 	}
 
 

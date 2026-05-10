@@ -22,6 +22,7 @@ Log="*res://scripts/Log.gd"
 Tuning="*res://scripts/Tuning.gd"
 ItemRegistry="*res://scripts/ItemRegistry.gd"
 DropSystem="*res://scripts/DropSystem.gd"
+WorldClock="*res://scripts/WorldClock.gd"
 
 [display]
 

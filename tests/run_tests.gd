@@ -35,6 +35,7 @@ func _ready() -> void:
 	_run_rain_tests()
 	_run_mining_tests()
 	_run_drop_tests()
+	_run_world_clock_tests()
 
 	print()
 	print("=" .repeat(50))
@@ -661,5 +662,143 @@ func _run_drop_tests() -> void:
 		p.queue_free()
 		t.queue_free()
 		if inv_count != 1: return "expected inventory['crop']=1, got %d" % inv_count
+		return ""
+	)
+
+
+# ── World clock tests ────────────────────────────────────────────────
+
+func _run_world_clock_tests() -> void:
+	print("[world clock]")
+
+	_run("clock advances one in-game minute per advance_minutes(1)", func():
+		WorldClock.freeze()
+		WorldClock.restart_at(1, 0, 1, 12, 0)
+		WorldClock.advance_minutes(1)
+		var ok: bool = (WorldClock.hour == 12 and WorldClock.minute == 1)
+		WorldClock.thaw()
+		if not ok: return "expected 12:01, got %02d:%02d" % [WorldClock.hour, WorldClock.minute]
+		return ""
+	)
+
+	_run("tick converts real seconds at the default rate", func():
+		# Default Tuning.world_day_real_minutes = 12 → 1 real-sec = 2 in-game min.
+		WorldClock.freeze()
+		WorldClock.restart_at(1, 0, 1, 12, 0)
+		WorldClock.tick(1.0)
+		var ok: bool = (WorldClock.hour == 12 and WorldClock.minute == 2)
+		WorldClock.thaw()
+		if not ok: return "expected 12:02 after 1s @ default rate, got %02d:%02d" % [WorldClock.hour, WorldClock.minute]
+		return ""
+	)
+
+	_run("hour wraps and emits hour_tick", func():
+		WorldClock.freeze()
+		WorldClock.restart_at(1, 0, 1, 12, 59)
+		var hours: Array[int] = []
+		var capture := func(h: int): hours.append(h)
+		WorldClock.hour_tick.connect(capture)
+		WorldClock.advance_minutes(1)
+		WorldClock.hour_tick.disconnect(capture)
+		var ok: bool = (WorldClock.hour == 13 and WorldClock.minute == 0 and hours == [13])
+		WorldClock.thaw()
+		if not ok: return "expected hour=13 with one hour_tick, got hour=%d hours=%s" % [WorldClock.hour, hours]
+		return ""
+	)
+
+	_run("day_rollover fires at 06:00 and advances day", func():
+		WorldClock.freeze()
+		WorldClock.restart_at(1, 0, 3, 5, 59)
+		var rolls: Array[int] = []
+		var capture := func(d: int): rolls.append(d)
+		WorldClock.day_rollover.connect(capture)
+		WorldClock.advance_minutes(1)
+		WorldClock.day_rollover.disconnect(capture)
+		var ok: bool = (WorldClock.hour == 6 and WorldClock.day == 4 and rolls == [4])
+		WorldClock.thaw()
+		if not ok: return "expected 06:00 day=4 with rolls=[4], got hour=%d day=%d rolls=%s" % [WorldClock.hour, WorldClock.day, rolls]
+		return ""
+	)
+
+	_run("season ticks silently every 7 days at rollover", func():
+		WorldClock.freeze()
+		WorldClock.restart_at(1, 0, 7, 5, 59)
+		var pre_season := WorldClock.season
+		var rolls: Array[int] = []
+		var capture := func(d: int): rolls.append(d)
+		WorldClock.day_rollover.connect(capture)
+		WorldClock.advance_minutes(1)
+		WorldClock.day_rollover.disconnect(capture)
+		var ok: bool = (WorldClock.season == pre_season + 1 and WorldClock.day == 1 and rolls.size() == 1)
+		WorldClock.thaw()
+		if not ok: return "expected season+1 day=1 one rollover, got season=%d day=%d rolls=%s" % [WorldClock.season, WorldClock.day, rolls]
+		return ""
+	)
+
+	_run("offline catch-up across 5 days fires exactly one day_rollover", func():
+		var snap = Tuning.snapshot()
+		Tuning.world_day_real_minutes = 12.0  # production rate
+		WorldClock.freeze()
+		WorldClock.restart_at(1, 0, 1, 12, 0)
+		var rolls: Array[int] = []
+		var capture := func(d: int): rolls.append(d)
+		WorldClock.day_rollover.connect(capture)
+		# 5 in-game days = 5 * 12 real-min = 3600 real-sec
+		WorldClock.apply_offline_catchup(3600.0)
+		WorldClock.day_rollover.disconnect(capture)
+		var ok: bool = (rolls.size() == 1 and WorldClock.day == 6)
+		Tuning.restore(snap)
+		WorldClock.thaw()
+		if not ok: return "expected 1 rollover and day=6, got rolls=%s day=%d" % [rolls, WorldClock.day]
+		return ""
+	)
+
+	_run("offline catch-up that crosses no rollover emits no signal", func():
+		var snap = Tuning.snapshot()
+		Tuning.world_day_real_minutes = 12.0
+		WorldClock.freeze()
+		WorldClock.restart_at(1, 0, 1, 7, 0)  # already past 06:00
+		var rolls: Array[int] = []
+		var capture := func(d: int): rolls.append(d)
+		WorldClock.day_rollover.connect(capture)
+		# Advance ~30 in-game min — well short of next 06:00
+		WorldClock.apply_offline_catchup(0.25 * 60.0)
+		WorldClock.day_rollover.disconnect(capture)
+		var ok: bool = (rolls.size() == 0)
+		Tuning.restore(snap)
+		WorldClock.thaw()
+		if not ok: return "expected zero rollovers, got %s" % [rolls]
+		return ""
+	)
+
+	_run("negative or zero offline catch-up is a no-op", func():
+		WorldClock.freeze()
+		WorldClock.restart_at(1, 0, 1, 12, 0)
+		var rolls: Array[int] = []
+		var capture := func(d: int): rolls.append(d)
+		WorldClock.day_rollover.connect(capture)
+		WorldClock.apply_offline_catchup(-100.0)
+		WorldClock.apply_offline_catchup(0.0)
+		WorldClock.day_rollover.disconnect(capture)
+		var ok: bool = (WorldClock.hour == 12 and WorldClock.minute == 0 and rolls.is_empty())
+		WorldClock.thaw()
+		if not ok: return "rewind/zero should be no-op, got %02d:%02d rolls=%s" % [WorldClock.hour, WorldClock.minute, rolls]
+		return ""
+	)
+
+	_run("save round-trips datetime via save.json", func():
+		WorldClock.freeze()
+		WorldClock.restart_at(2, 1, 4, 18, 33)
+		WorldClock.save_to_disk()
+		# Mutate, then reload from disk and verify state restored.
+		WorldClock.restart_at(1, 0, 1, 0, 0)
+		WorldClock._load_save()
+		var ok: bool = (WorldClock.year == 2 and WorldClock.season == 1 and WorldClock.day == 4 and WorldClock.hour == 18 and WorldClock.minute == 33)
+		# Clean up the persisted save so it doesn't leak between runs.
+		var d := DirAccess.open("user://")
+		if d != null and d.file_exists("save.json"):
+			d.remove("save.json")
+		WorldClock.thaw()
+		if not ok: return "expected (2,1,4,18,33), got (%d,%d,%d,%d,%d)" % [WorldClock.year, WorldClock.season, WorldClock.day, WorldClock.hour, WorldClock.minute]
 		return ""
 	)
