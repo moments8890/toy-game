@@ -1,0 +1,231 @@
+{
+  "tileSize": 48,
+  "sheets": {
+    "main": { "path": "assets/craftland/terrain/CL_MainLev.png", "cols": 64, "rows": 62 },
+    "crops": { "path": "assets/craftland/terrain/CL_Crops_Mining.png", "cols": 46, "rows": 35 },
+    "buildings": { "path": "assets/craftland/terrain/CL_Buildings.png", "cols": 35, "rows": 41 },
+    "crafting": { "path": "assets/craftland/terrain/CL_Crafting.png", "cols": 29, "rows": 15 },
+    "town": { "path": "assets/craftland/town/CLT_Terrain.png", "cols": 37, "rows": 19 },
+    "townHouses": { "path": "assets/craftland/town/CLT_Houses.png", "cols": 72, "rows": 69 },
+    "animals": { "path": "assets/craftland/animals/Animals.png", "cols": 24, "rows": 18 }
+  },
+
+  "_comment": "Coordinates are 0-indexed (row, col) in the 48x48 grid of each sheet",
+
+  "terrain": {
+    "_comment": "=== GRASS (CL_MainLev) — autotile groups at top-left ===",
+    "grass_cliff_tl":      { "sheet": "main", "row": 0, "col": 0 },
+    "grass_cliff_top":     { "sheet": "main", "row": 0, "col": 1 },
+    "grass_cliff_tr":      { "sheet": "main", "row": 0, "col": 2 },
+    "grass_cliff_left":    { "sheet": "main", "row": 1, "col": 0 },
+    "grass_cliff_center":  { "sheet": "main", "row": 1, "col": 1 },
+    "grass_cliff_right":   { "sheet": "main", "row": 1, "col": 2 },
+    "grass_cliff_bl":      { "sheet": "main", "row": 2, "col": 0 },
+    "grass_cliff_bottom":  { "sheet": "main", "row": 2, "col": 1 },
+    "grass_cliff_br":      { "sheet": "main", "row": 2, "col": 2 },
+
+    "_comment2": "Inner corners for grass-cliff transitions",
+    "grass_cliff_inner_tl": { "sheet": "main", "row": 0, "col": 4 },
+    "grass_cliff_inner_tr": { "sheet": "main", "row": 0, "col": 6 },
+    "grass_cliff_inner_bl": { "sheet": "main", "row": 2, "col": 4 },
+    "grass_cliff_inner_br": { "sheet": "main", "row": 2, "col": 6 },
+
+    "_comment3": "=== SAND/DIRT (CL_MainLev) — second autotile group ===",
+    "sand_cliff_tl":      { "sheet": "main", "row": 0, "col": 8 },
+    "sand_cliff_top":     { "sheet": "main", "row": 0, "col": 9 },
+    "sand_cliff_tr":      { "sheet": "main", "row": 0, "col": 10 },
+    "sand_cliff_left":    { "sheet": "main", "row": 1, "col": 8 },
+    "sand_cliff_center":  { "sheet": "main", "row": 1, "col": 9 },
+    "sand_cliff_right":   { "sheet": "main", "row": 1, "col": 10 },
+    "sand_cliff_bl":      { "sheet": "main", "row": 2, "col": 8 },
+    "sand_cliff_bottom":  { "sheet": "main", "row": 2, "col": 9 },
+    "sand_cliff_br":      { "sheet": "main", "row": 2, "col": 10 },
+
+    "_comment4": "=== FILL TILES (CL_MainLev mid-right) — large solid areas ===",
+    "grass_fill_bright":  { "sheet": "main", "row": 4, "col": 34 },
+    "grass_fill_olive":   { "sheet": "main", "row": 4, "col": 36 },
+    "grass_fill_dark":    { "sheet": "main", "row": 6, "col": 34 },
+    "dirt_fill":          { "sheet": "main", "row": 6, "col": 36 },
+    "sand_fill":          { "sheet": "main", "row": 4, "col": 32 },
+
+    "_comment5": "=== GRASS-DIRT TRANSITION (mid-right area) — 3x3 autotile ===",
+    "grass_dirt_tl":      { "sheet": "main", "row": 2, "col": 32 },
+    "grass_dirt_top":     { "sheet": "main", "row": 2, "col": 33 },
+    "grass_dirt_tr":      { "sheet": "main", "row": 2, "col": 34 },
+    "grass_dirt_left":    { "sheet": "main", "row": 3, "col": 32 },
+    "grass_dirt_center":  { "sheet": "main", "row": 3, "col": 33 },
+    "grass_dirt_right":   { "sheet": "main", "row": 3, "col": 34 },
+    "grass_dirt_bl":      { "sheet": "main", "row": 4, "col": 32 },
+    "grass_dirt_bottom":  { "sheet": "main", "row": 4, "col": 33 },
+    "grass_dirt_br":      { "sheet": "main", "row": 4, "col": 34 },
+
+    "_comment6": "=== STONE PATH (mid-right) ===",
+    "stone_path_tl":      { "sheet": "main", "row": 2, "col": 38 },
+    "stone_path_top":     { "sheet": "main", "row": 2, "col": 39 },
+    "stone_path_tr":      { "sheet": "main", "row": 2, "col": 40 },
+    "stone_path_left":    { "sheet": "main", "row": 3, "col": 38 },
+    "stone_path_center":  { "sheet": "main", "row": 3, "col": 39 },
+    "stone_path_right":   { "sheet": "main", "row": 3, "col": 40 },
+    "stone_path_bl":      { "sheet": "main", "row": 4, "col": 38 },
+    "stone_path_bottom":  { "sheet": "main", "row": 4, "col": 39 },
+    "stone_path_br":      { "sheet": "main", "row": 4, "col": 40 },
+
+    "_comment7": "=== WATER (CL_MainLev bottom section) ===",
+    "water_fill":         { "sheet": "main", "row": 52, "col": 14 },
+    "water_shore_tl":     { "sheet": "main", "row": 47, "col": 0 },
+    "water_shore_top":    { "sheet": "main", "row": 47, "col": 1 },
+    "water_shore_tr":     { "sheet": "main", "row": 47, "col": 2 },
+    "water_shore_left":   { "sheet": "main", "row": 48, "col": 0 },
+    "water_shore_right":  { "sheet": "main", "row": 48, "col": 2 },
+    "water_shore_bl":     { "sheet": "main", "row": 49, "col": 0 },
+    "water_shore_bottom": { "sheet": "main", "row": 49, "col": 1 },
+    "water_shore_br":     { "sheet": "main", "row": 49, "col": 2 },
+
+    "_comment8": "=== DECOR — grass details ===",
+    "grass_tuft_1":       { "sheet": "main", "row": 15, "col": 24 },
+    "grass_tuft_2":       { "sheet": "main", "row": 15, "col": 25 },
+    "grass_flower_1":     { "sheet": "main", "row": 15, "col": 26 }
+  },
+
+  "farming": {
+    "_comment": "=== CROPS (CL_Crops_Mining right side) — growth stages on soil ===",
+    "_comment2": "Row 0-7 cols 19-45 area has crop growth sequences",
+    "_comment3": "Each crop: seed icon, plant stages (3-5), harvest item",
+
+    "soil_tilled":        { "sheet": "crops", "row": 0, "col": 19 },
+    "soil_watered":       { "sheet": "crops", "row": 0, "col": 20 },
+
+    "wheat_stage1":       { "sheet": "crops", "row": 0, "col": 21 },
+    "wheat_stage2":       { "sheet": "crops", "row": 0, "col": 22 },
+    "wheat_stage3":       { "sheet": "crops", "row": 0, "col": 23 },
+    "wheat_stage4":       { "sheet": "crops", "row": 0, "col": 24 },
+    "wheat_ready":        { "sheet": "crops", "row": 0, "col": 25 },
+
+    "corn_stage1":        { "sheet": "crops", "row": 1, "col": 21 },
+    "corn_stage2":        { "sheet": "crops", "row": 1, "col": 22 },
+    "corn_stage3":        { "sheet": "crops", "row": 1, "col": 23 },
+    "corn_stage4":        { "sheet": "crops", "row": 1, "col": 24 },
+    "corn_ready":         { "sheet": "crops", "row": 1, "col": 25 },
+
+    "tomato_stage1":      { "sheet": "crops", "row": 2, "col": 21 },
+    "tomato_stage2":      { "sheet": "crops", "row": 2, "col": 22 },
+    "tomato_stage3":      { "sheet": "crops", "row": 2, "col": 23 },
+    "tomato_ready":       { "sheet": "crops", "row": 2, "col": 24 },
+
+    "carrot_stage1":      { "sheet": "crops", "row": 3, "col": 21 },
+    "carrot_stage2":      { "sheet": "crops", "row": 3, "col": 22 },
+    "carrot_stage3":      { "sheet": "crops", "row": 3, "col": 23 },
+    "carrot_ready":       { "sheet": "crops", "row": 3, "col": 24 },
+
+    "cabbage_stage1":     { "sheet": "crops", "row": 4, "col": 21 },
+    "cabbage_stage2":     { "sheet": "crops", "row": 4, "col": 22 },
+    "cabbage_stage3":     { "sheet": "crops", "row": 4, "col": 23 },
+    "cabbage_ready":      { "sheet": "crops", "row": 4, "col": 24 },
+
+    "pumpkin_stage1":     { "sheet": "crops", "row": 5, "col": 21 },
+    "pumpkin_stage2":     { "sheet": "crops", "row": 5, "col": 22 },
+    "pumpkin_stage3":     { "sheet": "crops", "row": 5, "col": 23 },
+    "pumpkin_ready":      { "sheet": "crops", "row": 5, "col": 24 }
+  },
+
+  "trees": {
+    "_comment": "=== TREES (CL_Crops_Mining bottom half) — multi-tile ===",
+    "_comment2": "Trees span 2-4 tiles. Anchor = bottom-center tile.",
+    "oak_small":   { "sheet": "crops", "row": 20, "col": 2, "width": 2, "height": 2 },
+    "oak_medium":  { "sheet": "crops", "row": 20, "col": 4, "width": 2, "height": 3 },
+    "oak_large":   { "sheet": "crops", "row": 19, "col": 6, "width": 3, "height": 4 },
+    "pine_small":  { "sheet": "crops", "row": 20, "col": 12, "width": 1, "height": 2 },
+    "pine_medium": { "sheet": "crops", "row": 19, "col": 14, "width": 2, "height": 3 },
+    "pine_large":  { "sheet": "crops", "row": 18, "col": 16, "width": 3, "height": 4 },
+    "stump":       { "sheet": "crops", "row": 22, "col": 8, "width": 1, "height": 1 }
+  },
+
+  "objects": {
+    "_comment": "=== ROCKS, LOGS (CL_Crops_Mining bottom-right) ===",
+    "rock_small":     { "sheet": "crops", "row": 32, "col": 18, "width": 1, "height": 1 },
+    "rock_medium":    { "sheet": "crops", "row": 32, "col": 19, "width": 1, "height": 1 },
+    "rock_large":     { "sheet": "crops", "row": 33, "col": 18, "width": 2, "height": 1 },
+    "log_1":          { "sheet": "crops", "row": 31, "col": 14, "width": 1, "height": 1 },
+    "log_2":          { "sheet": "crops", "row": 31, "col": 15, "width": 1, "height": 1 },
+    "weed_1":         { "sheet": "crops", "row": 17, "col": 35 },
+    "weed_2":         { "sheet": "crops", "row": 17, "col": 36 },
+
+    "_comment2": "=== TOOLS (CL_Crops_Mining) ===",
+    "tool_hoe":       { "sheet": "crops", "row": 9, "col": 22 },
+    "tool_watering":  { "sheet": "crops", "row": 9, "col": 23 },
+    "tool_axe":       { "sheet": "crops", "row": 9, "col": 24 },
+    "tool_pickaxe":   { "sheet": "crops", "row": 9, "col": 25 },
+
+    "_comment3": "=== FENCES (CL_MainLev) ===",
+    "fence_h":        { "sheet": "main", "row": 24, "col": 4 },
+    "fence_v":        { "sheet": "main", "row": 24, "col": 5 },
+    "fence_corner":   { "sheet": "main", "row": 24, "col": 6 },
+    "fence_end":      { "sheet": "main", "row": 24, "col": 7 }
+  },
+
+  "buildings": {
+    "_comment": "=== BUILDINGS (CL_Buildings) — modular pieces ===",
+    "_comment2": "Houses are assembled from roof + wall + door + window tiles",
+    "roof_tl":        { "sheet": "buildings", "row": 0, "col": 0 },
+    "roof_top":       { "sheet": "buildings", "row": 0, "col": 1 },
+    "roof_tr":        { "sheet": "buildings", "row": 0, "col": 4 },
+    "wall_wood":      { "sheet": "buildings", "row": 10, "col": 0 },
+    "wall_brick":     { "sheet": "buildings", "row": 10, "col": 4 },
+    "wall_stone":     { "sheet": "buildings", "row": 10, "col": 8 },
+    "door_wood":      { "sheet": "buildings", "row": 6, "col": 3 },
+    "window_wood":    { "sheet": "buildings", "row": 6, "col": 5 },
+
+    "_comment3": "=== FURNITURE (CL_Buildings bottom + CL_Crafting) ===",
+    "barrel":         { "sheet": "buildings", "row": 37, "col": 2 },
+    "crate":          { "sheet": "buildings", "row": 37, "col": 4 },
+    "pot":            { "sheet": "buildings", "row": 37, "col": 6 }
+  },
+
+  "animals": {
+    "_comment": "=== ANIMALS (Animals.png) — walk animations ===",
+    "_comment2": "Each animal: 2 rows (front/side), 10 cols (walk + idle frames)",
+    "duck_brown_walk":    { "sheet": "animals", "row": 0, "col": 0, "frames": 6 },
+    "duck_green_walk":    { "sheet": "animals", "row": 4, "col": 0, "frames": 6 },
+    "chicken_brown_walk": { "sheet": "animals", "row": 8, "col": 0, "frames": 6 },
+    "chicken_pink_walk":  { "sheet": "animals", "row": 10, "col": 0, "frames": 6 },
+    "rabbit_brown_walk":  { "sheet": "animals", "row": 12, "col": 0, "frames": 6 },
+    "rabbit_gold_walk":   { "sheet": "animals", "row": 14, "col": 0, "frames": 6 },
+    "rabbit_white_walk":  { "sheet": "animals", "row": 16, "col": 0, "frames": 6 }
+  },
+
+  "autotileGroups": {
+    "_comment": "=== AUTOTILE GROUPS — for AI map compiler ===",
+    "_comment2": "AI places semantic terrain type, compiler resolves edges",
+    "grass_on_cliff": {
+      "sheet": "main",
+      "fill": "grass_cliff_center",
+      "edges": {
+        "tl": "grass_cliff_tl", "top": "grass_cliff_top", "tr": "grass_cliff_tr",
+        "left": "grass_cliff_left", "right": "grass_cliff_right",
+        "bl": "grass_cliff_bl", "bottom": "grass_cliff_bottom", "br": "grass_cliff_br"
+      },
+      "innerCorners": {
+        "tl": "grass_cliff_inner_tl", "tr": "grass_cliff_inner_tr",
+        "bl": "grass_cliff_inner_bl", "br": "grass_cliff_inner_br"
+      }
+    },
+    "grass_on_dirt": {
+      "sheet": "main",
+      "fill": "grass_dirt_center",
+      "edges": {
+        "tl": "grass_dirt_tl", "top": "grass_dirt_top", "tr": "grass_dirt_tr",
+        "left": "grass_dirt_left", "right": "grass_dirt_right",
+        "bl": "grass_dirt_bl", "bottom": "grass_dirt_bottom", "br": "grass_dirt_br"
+      }
+    },
+    "water_shore": {
+      "sheet": "main",
+      "fill": "water_fill",
+      "edges": {
+        "tl": "water_shore_tl", "top": "water_shore_top", "tr": "water_shore_tr",
+        "left": "water_shore_left", "right": "water_shore_right",
+        "bl": "water_shore_bl", "bottom": "water_shore_bottom", "br": "water_shore_br"
+      }
+    }
+  }
+}

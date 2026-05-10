@@ -17,3 +17,6 @@ builds/
 # Local secrets
 *.env
 .env.local
+
+# Superpowers brainstorming sessions
+.superpowers/
