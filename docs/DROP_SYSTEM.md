@@ -6,11 +6,10 @@ fishing, foraging, and any future gathering loop. Sister doc to
 `FARMING_DESIGN.md` and `MINING_DESIGN.md`; both reference this for
 their output side.
 
-> **Status (2026-05-09):** 📐 Design committed, implementation pending.
-> Replaces the auto-credit pattern that mining and farming both ship
-> today. Decision was committed after a 浪漫庄园 reference comparison
-> (see `MINING_DESIGN.md` §10) showed auto-credit short-circuited the
-> reference's most tactile beat.
+> **Status (2026-05-09):** 📐 Design committed (brainstorm picks
+> landed), implementation pending. Replaces the auto-credit pattern
+> that mining and farming both ship today. Decision was committed
+> after a 浪漫庄园 reference comparison (see `MINING_DESIGN.md` §9).
 
 ---
 
@@ -50,15 +49,15 @@ The shared mechanic, formal:
 ```mermaid
 stateDiagram-v2
     [*] --> SPAWNED   : producer succeeds (swing/harvest/chop/...)
-    SPAWNED --> PICKED_UP : player walks over OR clicks
+    SPAWNED --> PICKED_UP : player walk-over OR left-click
     SPAWNED --> EXPIRED   : 60s elapsed
-    PICKED_UP --> [*]     : +N to player inventory, drop entity freed
+    PICKED_UP --> [*]     : +1 of item to player.inventory, drop entity freed
     EXPIRED --> [*]       : drop entity freed, no credit
 ```
 
-Drops are world entities (Node2D in scene), not abstract events. They
-spawn at the world position of the producing action — typically the
-struck tile's center plus a small random offset so multiple drops
+Drops are world entities (`Node2D` in scene), not abstract events.
+They spawn at the world position of the producing action — typically
+the struck tile's center plus a small random offset so multiple drops
 don't stack on the same pixel.
 
 ### Lifetime
@@ -66,34 +65,99 @@ don't stack on the same pixel.
 - **`PICKUP_LIFETIME = 60.0s`** — fixed across all drop types for v1.
   Future tuning could vary by item rarity (gemstones live longer,
   common ore shorter), but uniform-60s ships first.
-- During the last 5–10 seconds: visual cue that the drop is about to
-  expire (slow blink, or fade to 50% opacity). Decision: **slow blink
-  in the last 10s** (more readable than a fade against varied ground).
+- **Last 10s of life**: drop alpha-blinks at ~3 Hz to signal expiry.
+  More readable than a fade against varied ground.
 
-### Pickup interactions
+### Pickup interactions (committed)
 
-Three ways to pick up. Each must be supported:
+Two interactions ship in v1:
 
-1. **Walk-over auto-pickup.** If the player's circle overlaps the
-   drop, pick up immediately. Most common interaction — happens
+1. **Walk-over auto-pickup.** Player's body Area2D overlaps the drop's
+   `Area2D` → pick up immediately. Default interaction; happens
    naturally as the player moves between tiles.
-2. **Left-click.** Click directly on a drop sprite → pick up. Useful
-   when standing still but a drop landed slightly off the path.
-3. **Right-click → context menu.** Reference behavior. For v1 spike
-   we ship walk-over + left-click; right-click context defers (it
-   needs a UI subsystem we don't have yet).
+2. **Left-click on the drop sprite** → pick up. Useful when standing
+   still but a drop landed slightly off the path.
 
-### Stacking
+**Deferred:** right-click context-menu (reference behavior). Needs a
+UI subsystem we don't have yet.
 
-Same-type drops stack in inventory:
-- `ore = {rock: N, iron: N, copper: N}` already lives on Player
-- Farming harvest will populate a parallel `crops = {radish: N, ...}`
-- Drops in the world are **always single instances** (one drop entity
-  per swing) — stacking happens on pickup, not on the ground
+### Quantity & multiplicity (committed)
 
-This means the world can have e.g. 5 separate "rock" drops sitting
-near the mining patch, each a distinct entity, each on its own 60s
-timer. Pick them up one by one or sweep through them with movement.
+**Every drop entity carries quantity 1.** When a producer yields more
+than one item (charge mining, lucky bonus rolls, multi-harvest), it
+spawns **multiple drop entities** scattered around the tile, each
+carrying one item.
+
+Rationale: counts are unambiguous (5 drops on the ground = 5 items
+incoming), and the visual density tells the player "that was a good
+swing" without needing badge UI. Cost is N drop entities for N items
+— acceptable since real-world swings produce ≤5 items per action.
+
+### Spawn & idle animation (committed)
+
+A drop has two animation states for the duration of its life:
+
+1. **Spawn arc** (first 0.35s after spawn):
+   - Rises +8 px from spawn pos with `EASE_OUT, TRANS_QUAD`
+   - Settles back to spawn pos with `EASE_IN, TRANS_QUAD`
+   - Adds spawn punctuation — every successful action gets a small visual reward
+2. **Idle hover** (0.35s onward, until pickup or expiry):
+   - Continuous sine bob: `y_offset = sin(t * 2π / 1.5) * 2`
+   - 1.5s period, ±2 px amplitude
+   - Persistent "I'm here, pick me up" cue against terrain art
+3. **Expiry blink** (last 10s of life, layered on top of hover):
+   - Alpha pulses 0.4 → 1.0 at ~3 Hz
+   - Hover continues underneath
+
+Spike implements all three in `Drop.gd._process()`. ~30 lines total.
+
+### Inventory shape (committed)
+
+**Unified bag** on Player from day one:
+
+```gdscript
+var inventory: Dictionary = {}  # item_id (String) → count (int)
+signal inventory_changed(item_id: String, count: int)
+```
+
+Replaces the existing per-system dicts (`Player.ore`,
+`Player.harvested`). Migration is ~10 lines per system: HUD reads
+`inventory["rock"]`, `inventory["radish"]`, etc. instead of the
+per-system structs.
+
+This is the natural unit for future economy operations (sell, gift,
+chest deposit, crafting consume) — they all operate on the bag.
+
+### Item model (committed)
+
+**Items are `ItemDef` Resources, not strings.** A central
+`ItemRegistry` autoload maps item ids to `ItemDef` resources:
+
+```gdscript
+class_name ItemDef extends Resource
+@export var id: String                  # "rock", "iron", "radish"...
+@export var display_name: String        # "Rock", "Iron Ore", "Radish"
+@export var sprite: Texture2D           # 16×16 drop sprite
+@export var category: String            # "ore", "crop", "wood", ...
+@export var stack_size: int = 999       # max stack in inventory
+@export var sell_price: int = 0         # economics (defer to ECONOMICS_DESIGN.md)
+```
+
+Drops carry an `ItemDef` reference, not a string. Pickup pulls
+`def.id` to credit the right inventory bucket. The registry holds
+canonical metadata (sprite, display name, category) that HUD,
+inventory UI, shops, and crafting all read.
+
+`ItemDef`s live as `.tres` files in `assets/items/` so they're
+designer-editable without code changes.
+
+### Multi-player ownership (committed, future-facing)
+
+`Drop` carries an `owner_id: int` field, defaulting to `0` (the local
+player). v1 SP has no logic gating on it — everything is owned by
+player 0. When MP returns, the producing action sets `owner_id`
+correctly, and `Drop.pickup()` rejects mismatched owners. Adds 5
+lines now, saves a forced refactor when MP comes back.
 
 ---
 
@@ -103,59 +167,73 @@ What produces what, and how it changes when this system lands:
 
 | System | Producer action | Currently | After this lands |
 |---|---|---|---|
-| **Mining** | pickaxe swing on mining tile | auto-credit `+1` to ore counter | drop spawns at tile, 60s pickup |
-| **Farming harvest** | sickle on READY tile | auto-credit `+1 crops` | drop crop sprite at tile, 60s pickup |
-| **Chopping (DEFERRED)** | axe on tree | N/A | drop wood logs at tree base, 60s pickup |
-| **Foraging (DEFERRED)** | hand-pick wild flowers/herbs | N/A | drop appears, 60s pickup |
-| **Fishing (DEFERRED)** | rod success on water tile | N/A | drop fish on shore tile, 60s pickup |
-| **NPC drops (DEFERRED)** | quest reward delivered | N/A | drop spawns at NPC, walk-over pickup |
+| **Mining** | pickaxe swing on mining tile | auto-credit `+1` to `ore` dict | `DropSystem.spawn(item_def, tile_pos)` — drop scatters at tile, 60s pickup |
+| **Farming harvest** | sickle on READY tile | auto-credit `+1` to `harvested` int | spawn crop drop at tile |
+| **Chopping (DEFERRED)** | axe on tree | N/A | spawn wood drop at tree base |
+| **Foraging (DEFERRED)** | hand-pick wild flowers/herbs | N/A | spawn drop at the spot |
+| **Fishing (DEFERRED)** | rod success on water tile | N/A | spawn fish drop on shore tile |
+| **NPC drops (DEFERRED)** | quest reward delivered | N/A | spawn drop at NPC position |
 
-**Important:** mining's `Player.ore_changed(ore_id, count)` and
-farming's `Player.harvest_changed(count)` signals stay — they fire on
-*pickup*, not on production. The producing action no longer touches
-the inventory directly; it spawns a drop. The drop's pickup logic is
-what increments the counter.
+**Important:** the existing per-system signals (`ore_changed`,
+`harvest_changed`) are retired. Replaced by **one** `inventory_changed(item_id, count)`
+signal on Player, fired on pickup. HUD listens once and routes per
+item id to the right label.
 
 ---
 
-## 4. Implementation outline (DEFERRED — for impl pass)
-
-Skeleton of the impl that follows this design pass. Not committed
-code, but enough to evaluate fit:
+## 4. Implementation outline (for impl pass)
 
 ```
-scripts/Drop.gd                     — single drop entity
-  var item_id: String                 # "rock", "iron", "radish", "log"...
-  var quantity: int = 1
+assets/items/                       — ItemDef .tres resources (designer-editable)
+  rock.tres, iron.tres, copper.tres, radish.tres, ...
+
+scripts/ItemDef.gd                  — Resource class
+  @export id, display_name, sprite, category, stack_size, sell_price
+
+scripts/ItemRegistry.gd             — autoload
+  var defs: Dictionary = {}         # id → ItemDef
+  func _ready(): scan assets/items/, load all .tres
+  func get(id: String) -> ItemDef
+
+scripts/Drop.gd                     — single drop entity (Node2D)
+  var item_def: ItemDef
+  var owner_id: int = 0
   var spawn_time: float
-  func _ready(): start lifetime timer
-  func pickup(player): emit pickup signal, queue_free
-  func _process: blink in last 10s, free at 60s
+  var spawn_pos: Vector2            # for spawn-arc base position
+  func _ready(): start lifetime timer; play spawn arc tween
+  func _process(dt): hover bob; blink in last 10s; free at 60s
+  func pickup(player): if owner_id == player.id, credit + queue_free
 
 scenes/Drop.tscn                    — Node2D + Sprite2D + Area2D
-                                      (Area2D for walk-over detection)
+                                      (Area2D for walk-over + click detection)
 
-scripts/DropSystem.gd               — autoload that knows the sprite-per-id map
-  const ITEM_TEXTURES := {
-      "rock":   preload("..."),
-      "iron":   preload("..."),
-      "radish": preload("..."),
-      ...
-  }
-  func spawn(item_id, world_pos, quantity := 1) -> Drop
+scripts/DropSystem.gd               — autoload (DropSystem singleton)
+  func spawn(item_id: String, world_pos: Vector2, owner_id := 0) -> Drop
+    # Resolves item_id via ItemRegistry, instantiates Drop, sets fields,
+    # adds to current scene's drop_layer, returns the drop.
 
-# Producers call:
-DropSystem.spawn("rock", tile.global_position + jitter())
+# Producer code (mining):
+for i in range(quantity):
+    var pos = tile.global_position + Vector2(randf_range(-8,8), randf_range(-8,8))
+    DropSystem.spawn("rock", pos)
 
-# Player.gd hooks Area2D body_entered to auto-pickup:
-func _on_drop_entered(drop): drop.pickup(self) → counter += drop.quantity
+# Player walk-over pickup (Player.gd):
+func _on_drop_area_entered(area):
+    var drop = area.get_parent()
+    if drop is Drop and drop.owner_id == 0:
+        drop.pickup(self)
 ```
 
-Producers stop touching `Player.ore` / `Player.harvested` directly —
-all credit flows through the `Drop.pickup()` path. This is the
-single insertion point for future features (charge bonus → spawn 2
-drops; gemstone roll → spawn rare drop alongside common; quality
-tiers → drop carries quality field).
+`Drop.pickup()` flow:
+1. Increment `Player.inventory[item_def.id]` by 1
+2. Emit `inventory_changed(item_def.id, new_count)`
+3. `queue_free()` self
+
+Producers stop touching `Player.inventory` directly. All credit
+flows through `DropSystem.spawn → Drop → Drop.pickup`. Single
+insertion point for future features (charge mining → call `spawn` N
+times; gemstone bonus roll → spawn rare drop alongside common; quality
+tiers → ItemDef gains a quality field).
 
 ---
 
@@ -163,25 +241,32 @@ tiers → drop carries quality field).
 
 1. **One mechanic, all gathering.** Every system that produces an
    item routes through `DropSystem.spawn`. No bespoke counter-increment
-   shortcuts. (Inventory totals are still per-system on Player —
-   `ore`, `crops`, `wood` etc. — but credited via the shared pickup
-   path.)
+   shortcuts.
 2. **Drops are world entities, not events.** A drop is a node you can
    point at. This makes future features (drag-to-friend, drop-pile
    visual density, weather affecting drops) trivial extensions.
 3. **Pickup is forgiving by default.** Walk-over works — the player
    should never lose drops because they were pixel-precise navigating.
-   Left-click is fallback. Right-click context is polish.
-4. **The 60s timer is gentle but real.** Long enough that no
+   Left-click is fallback.
+4. **One drop = one item.** Multiplicity is visual: 5 drops side by
+   side, not "rock x5" badge. Counts are always unambiguous.
+5. **Items are typed Resources, not strings.** `ItemDef` carries
+   sprite + metadata. The registry is the single source of truth.
+6. **Inventory is one bag.** No per-system dicts. Future shops,
+   crafting, gifting, chest UIs all operate on the same bag.
+7. **The 60s timer is gentle but real.** Long enough that no
    reasonable play loses the haul; short enough that walking off for a
    coffee break ≠ farming-crops-then-watching-Netflix-grind.
-5. **Don't extend lifetime as a reward.** Gemstones don't get 120s
+8. **Don't extend lifetime as a reward.** Gemstones don't get 120s
    pickup. The timer is a hard floor; rarity is signaled by drop
-   sprite + sparkle, not lifetime.
+   sprite + spawn animation, not lifetime.
+9. **Owner-aware drops from day one.** SP sets `owner_id = 0` and
+   ignores. MP retrofit is just setting the field correctly per
+   producer.
 
 ---
 
-## 6. Open design questions
+## 6. Open design questions (DEFERRED)
 
 1. **Is 60s right?** Reference uses exactly 60s. Playtest may show that
    feels too long (drops pile up forever) or too short (rushing
@@ -189,29 +274,34 @@ tiers → drop carries quality field).
 2. **Pickup visual feedback?** Does the inventory counter pulse on
    pickup? Floating "+1 ROCK" text fly toward the HUD? Spike: just
    counter increment + small audio cue.
-3. **Drop physics?** Reference seems to be no-physics — drops just
-   appear at the tile. Stardew has a small bouncy spawn animation. v1
-   spike: instant spawn, no physics.
-4. **Sweep-through pickup speed?** If a player walks rapidly through
+3. **Sweep-through pickup speed?** If a player walks rapidly through
    a row of 8 drops, do they all pop into inventory in one frame, or
    do they stagger with a tiny audio rhythm? Spike: same-frame pickup.
-5. **Should drops block movement?** No (they're pickup-able, not
+4. **Should drops block movement?** No (they're pickup-able, not
    physical obstacles). But large drops (a wood log) might visually
    imply they should. v1: never block.
+5. **Designer-friendly ItemDef inspector?** Right now `.tres` files
+   are edited in the Godot editor inspector. Eventually a custom
+   editor plugin or external tool may be useful when item count
+   passes ~50. Defer.
 
 ---
 
 ## 7. Roadmap
 
-| Step | Owner | Notes |
-|---|---|---|
-| Land `Drop.gd` + `Drop.tscn` + `DropSystem` autoload | impl pass after this doc | Walk-over Area2D pickup, 60s timer, blink last 10s |
-| Refactor `MiningTile.use_tool()` to spawn drops, not return ore-id | impl pass | Player loses `_apply_to_mining_tile` logic that increments `ore` |
-| Refactor `FarmTile.use_tool("sickle")` to spawn drops | impl pass | Player.harvested increments via Drop.pickup, not directly |
-| Update tests for both loops | impl pass | Drop spawn tests, walk-over pickup tests, 60s expiry tests |
-| Update visual demos | impl pass | Both demos must walk over drops to credit |
-| Charge mining (蓄力) → spawn 2 drops | future pass | Pairs with pickaxe tier system |
-| Right-click context-menu pickup | future pass | Needs UI subsystem |
+| Step | Notes |
+|---|---|
+| Land `ItemDef.gd` + `ItemRegistry` autoload + initial `.tres` resources | rock/iron/copper for mining, radish (or generic crop) for farming |
+| Land `Drop.gd` + `Drop.tscn` + `DropSystem` autoload | Spawn arc + hover bob + blink-on-expiry; Area2D walk-over + click pickup |
+| Refactor `Player` — replace `ore` + `harvested` with `inventory` dict + `inventory_changed` signal | ~30 lines on Player; HUD wiring follows |
+| Refactor `MiningTile.use_tool` to call `DropSystem.spawn` instead of returning ore-id | Removes `_apply_to_mining_tile` increment logic from Player |
+| Refactor `FarmTile.use_tool("sickle")` to spawn drop instead of returning true | Same shape as mining |
+| Update HUD — read from `Player.inventory[id]`, single signal handler | RockLabel/IronLabel/CopperLabel/CropsLabel all driven by one signal route |
+| Update tests | DropSystem spawn tests, Drop lifecycle (spawn → walk-over → credit), 60s expiry without credit, owner mismatch rejection |
+| Update visual demos | Both demos must walk over drops to credit; reframe scenarios around the pickup beat |
+| **Future:** charge mining → spawn N drops | Trivial — call `spawn` N times in a loop |
+| **Future:** right-click context-menu pickup | Needs UI subsystem |
+| **Future:** ItemDef quality tier field | One Resource field add |
 
 ---
 
@@ -220,3 +310,4 @@ tiers → drop carries quality field).
 | Date | Change |
 |---|---|
 | 2026-05-09 | Initial doc. Decision after 浪漫庄园 reference comparison: switch farming + mining + future gathering systems from auto-credit to ground-drop with 60s pickup. Implementation deferred to a follow-up pass. |
+| 2026-05-09 | **Brainstorm picks committed.** Q1: walk-over + left-click pickup (right-click context deferred). Q2: items are typed `ItemDef` Resources with central registry, not strings. Q3: unified `Player.inventory` bag; per-system dicts retired. Q4: every drop carries quantity 1 — multiple items spawn multiple drops (no "x2" badges). Q5: `Drop.owner_id` field designed in from day one for future MP, default 0 in SP. **Float animation:** spawn arc (0.35s) + continuous hover bob (1.5s period, ±2 px) + alpha blink in last 10s. |
