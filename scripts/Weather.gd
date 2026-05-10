@@ -38,14 +38,14 @@ func _start_rain() -> void:
 	_rain_remaining = Tuning.weather_rain_duration
 	_apply_to_farm()
 	rain_started.emit()
-	Log.system("Rain started (%ds)" % int(Tuning.weather_rain_duration))
+	Log.weather("Rain started (%ds)" % int(Tuning.weather_rain_duration))
 
 
 func _end_rain() -> void:
 	raining = false
 	_time_to_next = Tuning.weather_rain_period
 	rain_ended.emit()
-	Log.system("Rain ended")
+	Log.weather("Rain ended")
 
 
 func _apply_to_farm() -> void:

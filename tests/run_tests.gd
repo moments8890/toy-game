@@ -12,6 +12,7 @@ extends Node
 const FarmTileScene = preload("res://scenes/FarmTile.tscn")
 const MiningFieldScene = preload("res://scenes/MiningField.tscn")
 const DropScene = preload("res://scenes/Drop.tscn")
+const PlayerScene = preload("res://scenes/Player.tscn")
 
 # Pull constants from the scripts so tests stay in sync if those change.
 const FarmTileGd = preload("res://scripts/FarmTile.gd")
@@ -36,6 +37,7 @@ func _ready() -> void:
 	_run_mining_tests()
 	_run_drop_tests()
 	_run_world_clock_tests()
+	_run_energy_tests()
 
 	print()
 	print("=" .repeat(50))
@@ -76,6 +78,9 @@ func _run(name: String, fn: Callable) -> void:
 	for d in get_tree().get_nodes_in_group("drop"):
 		d.remove_from_group("drop")
 		d.queue_free()
+	# Reset energy to full — Stats is an autoload, so spent energy from
+	# the previous test would leak into this one and cause spurious failures.
+	Stats.reset()
 	var error: String = fn.call()
 	if error == "":
 		passed += 1
@@ -394,6 +399,9 @@ func _run_mining_tests() -> void:
 	)
 
 	_run("mining tile does not deplete — 100 swings all spawn drops", func():
+		# Bypass the energy gate — this test isolates tile/drop behavior.
+		Stats.max_energy = 999_999
+		Stats.energy = 999_999
 		var f = _new_field()
 		var t = f.tiles[0][0]
 		for _i in range(100):
@@ -406,6 +414,9 @@ func _run_mining_tests() -> void:
 	)
 
 	_run("drop distribution roughly matches DROP_TABLE over 1000 swings", func():
+		# Bypass energy gate — this test isolates the drop-table distribution.
+		Stats.max_energy = 999_999
+		Stats.energy = 999_999
 		var f = _new_field(98765)
 		var t = f.tiles[0][0]
 		var total := 1000
@@ -477,6 +488,15 @@ func _new_player(id: int = 0) -> FakePlayer:
 	var p = FakePlayer.new()
 	p.player_id = id
 	add_child(p)
+	return p
+
+
+# Real Player instance from the production scene. Used by tests that
+# exercise Player methods (eat_one_food, etc.) — FakePlayer is too thin.
+func _new_real_player(id: int = 0) -> Node2D:
+	var p = PlayerScene.instantiate()
+	add_child(p)
+	p.player_id = id
 	return p
 
 
@@ -800,5 +820,148 @@ func _run_world_clock_tests() -> void:
 			d.remove("save.json")
 		WorldClock.thaw()
 		if not ok: return "expected (2,1,4,18,33), got (%d,%d,%d,%d,%d)" % [WorldClock.year, WorldClock.season, WorldClock.day, WorldClock.hour, WorldClock.minute]
+		return ""
+	)
+
+
+# ── Energy tests ─────────────────────────────────────────────────────
+
+func _run_energy_tests() -> void:
+	print("[energy]")
+
+	_run("try_spend reduces energy and returns true when affordable", func():
+		Stats.energy = 50
+		var ok: bool = Stats.try_spend(20)
+		var post := Stats.energy
+		if not ok: return "expected true, got false"
+		if post != 30: return "expected energy=30, got %d" % post
+		return ""
+	)
+
+	_run("try_spend returns false and leaves energy untouched when too low", func():
+		Stats.energy = 2
+		var ok: bool = Stats.try_spend(5)
+		var post := Stats.energy
+		if ok: return "expected false, got true"
+		if post != 2: return "energy mutated despite failure: got %d" % post
+		return ""
+	)
+
+	_run("gain clamps at max_energy", func():
+		Stats.energy = Stats.max_energy - 3
+		Stats.gain(50)
+		if Stats.energy != Stats.max_energy:
+			return "expected clamp to %d, got %d" % [Stats.max_energy, Stats.energy]
+		return ""
+	)
+
+	_run("cost_for returns Tuning values per tool", func():
+		var checks := {
+			"shovel":  Tuning.energy_cost_shovel,
+			"seed":    Tuning.energy_cost_seed,
+			"water":   Tuning.energy_cost_water,
+			"sickle":  Tuning.energy_cost_sickle,
+			"pickaxe": Tuning.energy_cost_pickaxe,
+		}
+		for tool_id in checks:
+			var got: int = Stats.cost_for(tool_id)
+			if got != checks[tool_id]:
+				return "%s expected %d, got %d" % [tool_id, checks[tool_id], got]
+		if Stats.cost_for("unknown") != 0:
+			return "unknown tool should cost 0"
+		return ""
+	)
+
+	_run("FarmTile.use_tool no-ops + drops nothing when too tired", func():
+		Stats.energy = 0
+		var t = _new_tile()
+		var ok = t.use_tool("shovel")
+		var after_state = t.state
+		t.queue_free()
+		if ok: return "use_tool should fail at 0 energy"
+		if after_state != FarmTileGd.State.EMPTY: return "tile state mutated despite empty energy"
+		return ""
+	)
+
+	_run("FarmTile sickle at zero energy spawns no drop and leaves tile READY", func():
+		Stats.energy = 0
+		var t = _new_tile()
+		t.state = FarmTileGd.State.READY
+		var ok = t.use_tool("sickle", 0)
+		var pre_drops: int = get_tree().get_nodes_in_group("drop").size()
+		var after_state = t.state
+		t.queue_free()
+		if ok: return "sickle should fail at 0 energy"
+		if after_state != FarmTileGd.State.READY: return "tile should remain READY when sickle fails"
+		if pre_drops != 0: return "expected 0 drops, got %d" % pre_drops
+		return ""
+	)
+
+	_run("MiningTile pickaxe at zero energy spawns no drop", func():
+		Stats.energy = 0
+		var f = _new_field()
+		var t = f.tiles[0][0]
+		var ok = t.use_tool("pickaxe", 0)
+		var drops: int = get_tree().get_nodes_in_group("drop").size()
+		f.queue_free()
+		if ok: return "pickaxe should fail at 0 energy"
+		if drops != 0: return "expected 0 drops, got %d" % drops
+		return ""
+	)
+
+	_run("FarmTile.use_tool spends energy on success", func():
+		Stats.energy = 100
+		var t = _new_tile()
+		t.use_tool("shovel")
+		var post := Stats.energy
+		t.queue_free()
+		var expected := 100 - Tuning.energy_cost_shovel
+		if post != expected:
+			return "expected %d after shovel, got %d" % [expected, post]
+		return ""
+	)
+
+	_run("MiningTile.use_tool spends pickaxe cost on success", func():
+		Stats.energy = 100
+		var f = _new_field()
+		var t = f.tiles[0][0]
+		t.use_tool("pickaxe", 0)
+		var post := Stats.energy
+		f.queue_free()
+		var expected := 100 - Tuning.energy_cost_pickaxe
+		if post != expected:
+			return "expected %d after pickaxe, got %d" % [expected, post]
+		return ""
+	)
+
+	_run("Player.eat_one_food consumes a food item and gains energy", func():
+		var p = _new_real_player(0)
+		p.inventory["crop"] = 2
+		Stats.energy = 50
+		var ok: bool = p.eat_one_food()
+		var post_energy := Stats.energy
+		var post_count: int = p.inventory.get("crop", 0)
+		p.queue_free()
+		if not ok: return "eat_one_food returned false but inventory had food"
+		if post_count != 1: return "expected crop=1 after eating, got %d" % post_count
+		var def: ItemDef = ItemRegistry.get_def("crop")
+		var expected := 50 + def.food_energy
+		if post_energy != expected:
+			return "expected energy=%d after eat, got %d" % [expected, post_energy]
+		return ""
+	)
+
+	_run("Player.eat_one_food returns false when no food in inventory", func():
+		var p = _new_real_player(0)
+		# Player._ready pre-emits zero-counts for rock/iron/copper/crop;
+		# clear those so the food-presence check sees an empty bag.
+		p.inventory.clear()
+		p.inventory["rock"] = 5
+		Stats.energy = 30
+		var ok: bool = p.eat_one_food()
+		var post_energy := Stats.energy
+		p.queue_free()
+		if ok: return "expected false, got true"
+		if post_energy != 30: return "energy changed despite no food"
 		return ""
 	)

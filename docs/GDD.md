@@ -107,7 +107,7 @@ The player joins (or has been continuously playing) and the rhythm is:
 1. **Mailbox check** — yesterday's letter: a quest hint, an NPC note, a system update, a seed catalog.
 2. **Farm walk** — yesterday's watered crops are one stage closer or fully ready. Harvest what's mature.
 3. **Shipping bin** — drop crops in. Gold credits at next rollover, *not* immediately. (This is the "tomorrow" anticipation engine.)
-4. **Day's farm work** — hoe new tiles, plant seeds, water everything, feed animals, repair tools.
+4. **Day's farm work** — dig holes in new tiles, plant seeds, water everything, feed animals, repair tools.
 5. **Energy depletes** — slow-bleed pool, see §3.3.
 6. **Secondary activity** — village visit (talk to villagers on schedule, browse shops while open), mines, chopping, light crafting at the workbench, manor decoration / DIY work.
 7. **Continue, eat to refill, or log off** — the world ticks forward regardless. Player has no obligation to end the day.

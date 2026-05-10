@@ -155,7 +155,7 @@ func _set_state(new_state: State) -> void:
 			decay_timer = 0.0
 	# Player-facing log lines for state transitions worth surfacing.
 	if state == State.READY and prev != State.READY:
-		Log.system("Crop ready at (%d, %d)" % [grid_x, grid_y])
+		Log.crop("Crop ready at (%d, %d)" % [grid_x, grid_y])
 	_refresh_visual()
 
 
@@ -227,33 +227,38 @@ func can_use_tool(tool_id: String) -> bool:
 # Returns true if the tool acted on the tile.
 # `owner_id` tags the drop spawned on a successful sickle harvest so the
 # right player gets the credit when MP returns. SP always passes 0.
+#
+# Energy gate: state validity is checked first (no point charging for a
+# no-op), then Stats.try_spend_for() pays the per-tool cost. If the
+# player is too tired the action no-ops with a system log.
 func use_tool(tool_id: String, owner_id: int = 0) -> bool:
+	if not can_use_tool(tool_id):
+		return false
+	if not Stats.try_spend_for(tool_id):
+		Log.system("太累了 (%d/%d)" % [Stats.energy, Stats.max_energy])
+		return false
 	match tool_id:
 		"shovel":
-			if state == State.EMPTY:
-				_set_state(State.HOLE)
-				return true
+			_set_state(State.HOLE)
+			return true
 		"seed":
-			if state == State.HOLE:
-				_set_state(State.SEEDED)
-				return true
+			_set_state(State.SEEDED)
+			return true
 		"water":
 			if state == State.SEEDED:
 				_set_state(State.WATERED)
 				return true
 			# Re-watering a GROWING tile refreshes wetness without
 			# changing state (resumes paused growth).
-			if state == State.GROWING:
-				wetness_timer = Tuning.farm_wet_duration
-				_refresh_visual()
-				return true
+			wetness_timer = Tuning.farm_wet_duration
+			_refresh_visual()
+			return true
 		"sickle":
-			if state == State.READY:
-				# Spawn the harvested crop as a drop entity at the tile
-				# (DROP_SYSTEM.md §2 — auto-credit retired).
-				DropSystem.spawn("crop", global_position + Vector2(TILE_SIZE * 0.5, TILE_SIZE * 0.5), owner_id)
-				_set_state(State.EMPTY)
-				return true
+			# Spawn the harvested crop as a drop entity at the tile
+			# (DROP_SYSTEM.md §2 — auto-credit retired).
+			DropSystem.spawn("crop", global_position + Vector2(TILE_SIZE * 0.5, TILE_SIZE * 0.5), owner_id)
+			_set_state(State.EMPTY)
+			return true
 	return false
 
 

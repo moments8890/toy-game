@@ -36,6 +36,17 @@ var weather_rain_duration: float = 20.0      # how long each rain lasts
 # rate; tests/demos set this lower to compress hours into seconds.
 var world_day_real_minutes: float = 12.0
 
+# Energy / stamina (GDD §3 P3 pacing wall). Per-action cost model:
+# every successful tool swing pays its cost; insufficient → action
+# no-ops with a "太累了" log. Eat-only refill in v1 (no passive regen,
+# no rollover top-up) — see DESIGN doc when it lands.
+var energy_max: int = 100
+var energy_cost_shovel: int = 1
+var energy_cost_seed: int = 1
+var energy_cost_water: int = 1
+var energy_cost_sickle: int = 2
+var energy_cost_pickaxe: int = 3
+
 
 func _ready() -> void:
 	_load_json(CONFIG_PATH)
@@ -78,6 +89,12 @@ func snapshot() -> Dictionary:
 		"weather_rain_period": weather_rain_period,
 		"weather_rain_duration": weather_rain_duration,
 		"world_day_real_minutes": world_day_real_minutes,
+		"energy_max": energy_max,
+		"energy_cost_shovel": energy_cost_shovel,
+		"energy_cost_seed": energy_cost_seed,
+		"energy_cost_water": energy_cost_water,
+		"energy_cost_sickle": energy_cost_sickle,
+		"energy_cost_pickaxe": energy_cost_pickaxe,
 	}
 
 

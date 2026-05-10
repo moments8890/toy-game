@@ -48,6 +48,8 @@ var inventory: Dictionary = {}
 # strike will hit (whether faced or clicked). Only meaningful while
 # is_acting; ignore otherwise.
 var action_target_pos: Vector2 = Vector2.ZERO
+# Edge-trigger flag for the eat hotkey so a held key fires once per press.
+var _eat_held := false
 
 signal tool_changed(tool_id: String)
 # Fired on every inventory mutation (pickup credit). HUD listens once
@@ -74,13 +76,44 @@ func _ready() -> void:
 func add_to_inventory(item_id: String, quantity: int = 1) -> void:
 	inventory[item_id] = inventory.get(item_id, 0) + quantity
 	inventory_changed.emit(item_id, inventory[item_id])
-	Log.system("+%d %s (%d)" % [quantity, item_id, inventory[item_id]])
+	# Route to the right colored log channel based on the item's category.
+	var msg := "+%d %s (%d)" % [quantity, item_id, inventory[item_id]]
+	var def: ItemDef = ItemRegistry.get_def(item_id)
+	var cat: String = def.category if def != null else ""
+	match cat:
+		"ore":  Log.ore(msg)
+		"crop": Log.crop(msg)
+		_:      Log.system(msg)
+
+
+# Consume one food item from inventory and gain its food_energy. Picks
+# the first key whose ItemDef.food_energy > 0. Returns true if something
+# was eaten. Used by hotkey + HUD Use button — both call this same path
+# so test coverage on one covers both.
+func eat_one_food() -> bool:
+	for item_id in inventory.keys():
+		if inventory[item_id] <= 0:
+			continue
+		var def: ItemDef = ItemRegistry.get_def(item_id)
+		if def == null or def.food_energy <= 0:
+			continue
+		inventory[item_id] -= 1
+		Stats.gain(def.food_energy)
+		inventory_changed.emit(item_id, inventory[item_id])
+		Log.system("ate %s (+%d energy → %d/%d)" % [def.display_name, def.food_energy, Stats.energy, Stats.max_energy])
+		return true
+	return false
 
 
 func _physics_process(_delta: float) -> void:
 	for i in TOOL_KEYS.size():
 		if Input.is_key_pressed(TOOL_KEYS[i]):
 			_set_tool(TOOLS[i])
+	if Input.is_key_pressed(KEY_E) and not _eat_held:
+		_eat_held = true
+		eat_one_food()
+	elif not Input.is_key_pressed(KEY_E):
+		_eat_held = false
 
 	if is_acting:
 		velocity = Vector2.ZERO

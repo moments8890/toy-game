@@ -14,3 +14,4 @@ class_name ItemDef extends Resource
 @export var category: String = "misc"        # "ore", "crop", "wood", ...
 @export var stack_size: int = 999            # max stack in inventory
 @export var sell_price: int = 0              # economics — see ECONOMICS_DESIGN.md
+@export var food_energy: int = 0             # eating restores this much energy (0 = inedible)

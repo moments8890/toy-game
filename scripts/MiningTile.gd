@@ -68,11 +68,17 @@ func can_use_tool(tool_id: String) -> bool:
 # Drop entity at this tile. Returns true on a successful swing. Drops
 # are owner-tagged with the swinging player's id so MP retrofits don't
 # need to touch this path. Per DROP_SYSTEM.md §2.
+#
+# Energy gate: tool validity first (can_use_tool), then Stats pays the
+# pickaxe cost. Too-tired no-ops with a system log.
 func use_tool(tool_id: String, owner_id: int = 0) -> bool:
-	if tool_id != "pickaxe":
+	if not can_use_tool(tool_id):
 		return false
 	var field := get_parent()
 	if field == null or not field.has_method("roll_drop"):
+		return false
+	if not Stats.try_spend_for(tool_id):
+		Log.system("太累了 (%d/%d)" % [Stats.energy, Stats.max_energy])
 		return false
 	var item_id: String = field.roll_drop()
 	DropSystem.spawn(item_id, global_position + Vector2(TILE_SIZE * 0.5, TILE_SIZE * 0.5), owner_id)
