@@ -1,8 +1,8 @@
 extends CharacterBody2D
 
-# Solo-farming graybox player.
+# Solo graybox player — farming + mining.
 # Movement: WASD/arrows/gamepad left stick.
-# Tools: 1=hoe, 2=seed, 3=water, 4=sickle.
+# Tools: 1=shovel, 2=seed, 3=water, 4=sickle, 5=pickaxe.
 # Use tool: SPACE / left mouse click.
 # (Gold/sell deferred to ECONOMICS_DESIGN.md.)
 
@@ -17,26 +17,30 @@ const STRIKE_AT := 0.5
 
 enum Dir { DOWN, LEFT, RIGHT, UP }
 
-const TOOLS := ["hoe", "seed", "water", "sickle"]
-const TOOL_KEYS := [KEY_1, KEY_2, KEY_3, KEY_4]
+const TOOLS := ["shovel", "seed", "water", "sickle", "pickaxe"]
+const TOOL_KEYS := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]
 
 # Per-tool sprite. Sprite2D is bottom-center anchored (centered=false +
 # offset Y=-28) so rotation pivots around the player's grip point.
-# Swap in real art by replacing these PNGs.
+# Swap in real art by replacing these PNGs (the hoe PNG is the current
+# graybox stand-in for the shovel).
 const TOOL_TEXTURES := {
-	"hoe":    preload("res://assets/tools_graybox/tool_hoe.png"),
-	"seed":   preload("res://assets/tools_graybox/tool_seed.png"),
-	"water":  preload("res://assets/tools_graybox/tool_water.png"),
-	"sickle": preload("res://assets/tools_graybox/tool_sickle.png"),
+	"shovel":  preload("res://assets/tools_graybox/tool_hoe.png"),
+	"seed":    preload("res://assets/tools_graybox/tool_seed.png"),
+	"water":   preload("res://assets/tools_graybox/tool_water.png"),
+	"sickle":  preload("res://assets/tools_graybox/tool_sickle.png"),
+	"pickaxe": preload("res://assets/tools_graybox/tool_pickaxe.png"),
 }
 
 var facing: Dir = Dir.DOWN
 var is_acting := false
-var current_tool := "hoe"
+var current_tool := "shovel"
 var harvested := 0
+var stone := 0
 
 signal tool_changed(tool_id: String)
 signal harvest_changed(count: int)
+signal stone_changed(count: int)
 
 
 func _ready() -> void:
@@ -44,6 +48,7 @@ func _ready() -> void:
 	_apply_tool_texture()
 	tool_changed.emit(current_tool)
 	harvest_changed.emit(harvested)
+	stone_changed.emit(stone)
 	_update_facing_marker()
 
 
@@ -143,22 +148,45 @@ func _swing_tool(target_world_pos: Variant = null) -> void:
 	tween.parallel().tween_property(tool_node, "position", dir * radius, SWING_DURATION)
 
 	await get_tree().create_timer(SWING_DURATION * STRIKE_AT).timeout
-	_apply_tool_to_tile(target_world_pos)
+	_apply_tool_to_target(target_world_pos)
 
 	await tween.finished
 	tool_node.visible = false
 	is_acting = false
 
 
-func _apply_tool_to_tile(target_world_pos: Variant) -> void:
-	var farm := get_tree().get_first_node_in_group("farm")
-	if farm == null: return
+# Resolve the strike's target world position, then dispatch to the right
+# system. Pickaxe targets rocks (Quarry); other tools target farm tiles.
+# A miss in the primary system falls through to the other so a stray
+# click on the wrong cell is silently a no-op rather than a crash.
+func _apply_tool_to_target(target_world_pos: Variant) -> void:
 	var pos: Vector2
 	if target_world_pos is Vector2:
 		pos = target_world_pos
 	else:
 		pos = global_position + _facing_offset() * TILE_SIZE
-	var tile = farm.tile_at(pos)
+
+	if current_tool == "pickaxe":
+		_apply_to_rock(pos)
+	else:
+		_apply_to_tile(pos)
+
+
+func _apply_to_rock(world_pos: Vector2) -> void:
+	var quarry := get_tree().get_first_node_in_group("quarry")
+	if quarry == null: return
+	var rock = quarry.rock_at(world_pos)
+	if rock == null: return
+	if rock.use_tool(current_tool):
+		# use_tool returns true ONLY on the breaking strike — credit the drop
+		stone += 1
+		stone_changed.emit(stone)
+
+
+func _apply_to_tile(world_pos: Vector2) -> void:
+	var farm := get_tree().get_first_node_in_group("farm")
+	if farm == null: return
+	var tile = farm.tile_at(world_pos)
 	if tile == null: return
 	if tile.use_tool(current_tool):
 		if current_tool == "sickle":

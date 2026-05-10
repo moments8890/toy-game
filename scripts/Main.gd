@@ -24,13 +24,22 @@ const GRID_COLOR := Color(0, 0, 0, 0.35)
 const GROUND_SOURCE := 0
 const GROUND_PERIOD := 39
 
+# Reticle: 32x32 outline drawn on the tile the player is about to act on
+# (i.e. the tile one TILE_SIZE step in their facing direction). Hidden
+# when that tile sits outside the farm area.
+const RETICLE_COLOR := Color(1, 1, 1, 0.9)
+const RETICLE_WIDTH := 2.0
+
+var reticle: Node2D
+
 
 func _ready() -> void:
-	print("[lmzy-godot spike] ready — solo farming graybox")
-	print("controls: WASD/arrows = move | 1/2/3/4 = hoe/seed/water/sickle | SPACE/click = use")
+	print("[lmzy-godot spike] ready — solo farming + mining graybox")
+	print("controls: WASD/arrows = move | 1-5 = shovel/seed/water/sickle/pickaxe | SPACE/click = use")
 	_setup_camera()
 	_paint_ground()
 	_setup_grid_overlay()
+	_setup_reticle()
 
 
 func _paint_ground() -> void:
@@ -85,7 +94,52 @@ func _draw_grid(c: CanvasItem) -> void:
 		c.draw_line(Vector2(0, py), Vector2(w, py), GRID_COLOR, 1.0)
 
 
+func _setup_reticle() -> void:
+	reticle = Node2D.new()
+	reticle.z_index = 3
+	reticle.visible = false
+	reticle.draw.connect(_draw_reticle.bind(reticle))
+	add_child(reticle)
+	reticle.queue_redraw()
+
+
+func _draw_reticle(c: CanvasItem) -> void:
+	c.draw_rect(Rect2(0, 0, TILE_SIZE, TILE_SIZE), RETICLE_COLOR, false, RETICLE_WIDTH)
+
+
+func _update_reticle() -> void:
+	if reticle == null:
+		return
+	var player := get_tree().get_first_node_in_group("player")
+	if player == null:
+		reticle.visible = false
+		return
+	var target: Vector2 = player.global_position + player._facing_offset() * TILE_SIZE
+
+	# Pickaxe targets rocks; other tools target farm tiles. Highlight only
+	# the cell that the current tool can actually act on.
+	if player.current_tool == "pickaxe":
+		var quarry := get_tree().get_first_node_in_group("quarry")
+		var rock = quarry.rock_at(target) if quarry != null else null
+		var actionable: bool = rock != null and rock.has_method("can_use_tool") and rock.can_use_tool(player.current_tool)
+		reticle.visible = actionable
+		if actionable:
+			reticle.position = rock.global_position - Vector2(TILE_SIZE, TILE_SIZE) * 0.5
+		return
+
+	var farm := get_tree().get_first_node_in_group("farm")
+	if farm == null:
+		reticle.visible = false
+		return
+	var tile = farm.tile_at(target)
+	var tile_actionable: bool = tile != null and tile.has_method("can_use_tool") and tile.can_use_tool(player.current_tool)
+	reticle.visible = tile_actionable
+	if tile_actionable:
+		reticle.position = tile.global_position
+
+
 func _process(_delta: float) -> void:
 	# Drive overlay opacity from Weather intensity (0..1).
 	var i: float = weather.rain_intensity() if weather and weather.has_method("rain_intensity") else 0.0
 	rain_tint.color = Color(RAIN_TINT_COLOR.r, RAIN_TINT_COLOR.g, RAIN_TINT_COLOR.b, i * RAIN_MAX_OPACITY)
+	_update_reticle()

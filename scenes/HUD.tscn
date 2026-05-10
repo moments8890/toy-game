@@ -9,7 +9,7 @@ script = ExtResource("1")
 layout_mode = 3
 anchors_preset = 0
 offset_right = 460.0
-offset_bottom = 130.0
+offset_bottom = 154.0
 
 [node name="ToolLabel" type="Label" parent="Panel"]
 offset_left = 20.0
@@ -17,7 +17,7 @@ offset_top = 14.0
 offset_right = 440.0
 offset_bottom = 36.0
 theme_override_font_sizes/font_size = 18
-text = "Tool: hoe"
+text = "Tool: shovel"
 
 [node name="HarvestLabel" type="Label" parent="Panel"]
 offset_left = 20.0
@@ -27,18 +27,26 @@ offset_bottom = 60.0
 theme_override_font_sizes/font_size = 16
 text = "Crops: 0"
 
-[node name="WeatherLabel" type="Label" parent="Panel"]
+[node name="StoneLabel" type="Label" parent="Panel"]
 offset_left = 20.0
 offset_top = 62.0
 offset_right = 440.0
 offset_bottom = 84.0
 theme_override_font_sizes/font_size = 16
+text = "Stone: 0"
+
+[node name="WeatherLabel" type="Label" parent="Panel"]
+offset_left = 20.0
+offset_top = 86.0
+offset_right = 440.0
+offset_bottom = 108.0
+theme_override_font_sizes/font_size = 16
 text = "Weather: clear"
 
 [node name="HintLabel" type="Label" parent="Panel"]
 offset_left = 20.0
-offset_top = 94.0
+offset_top = 118.0
 offset_right = 440.0
-offset_bottom = 116.0
+offset_bottom = 140.0
 theme_override_font_sizes/font_size = 12
-text = "WASD move · 1-4 tools · SPACE/click use"
+text = "WASD move · 1-5 tools · SPACE/click use"

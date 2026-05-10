@@ -1,10 +1,11 @@
 extends CanvasLayer
 
-# HUD: tool, harvested crops, weather, control hints.
+# HUD: tool, harvested crops, stone, weather, control hints.
 # (Gold deferred to ECONOMICS_DESIGN.md)
 
 @onready var tool_label: Label = $Panel/ToolLabel
 @onready var harvest_label: Label = $Panel/HarvestLabel
+@onready var stone_label: Label = $Panel/StoneLabel
 @onready var weather_label: Label = $Panel/WeatherLabel
 @onready var hint_label: Label = $Panel/HintLabel
 
@@ -18,8 +19,10 @@ func _wire_signals() -> void:
 	if player != null:
 		player.tool_changed.connect(_on_tool_changed)
 		player.harvest_changed.connect(_on_harvest_changed)
+		player.stone_changed.connect(_on_stone_changed)
 		_on_tool_changed(player.current_tool)
 		_on_harvest_changed(player.harvested)
+		_on_stone_changed(player.stone)
 	else:
 		push_warning("HUD: no player found in 'player' group")
 
@@ -36,6 +39,10 @@ func _on_tool_changed(tool_id: String) -> void:
 
 func _on_harvest_changed(count: int) -> void:
 	harvest_label.text = "Crops: %d" % count
+
+
+func _on_stone_changed(count: int) -> void:
+	stone_label.text = "Stone: %d" % count
 
 
 func _on_rain_started() -> void:
