@@ -1072,3 +1072,22 @@ func _run_character_sheet_tests() -> void:
 		if after_close != false: return "toggle should close, still visible"
 		return ""
 	)
+
+	_run("CharacterSheet renders stub values for level/exp/gold/title/nickname", func():
+		var sheet = CharacterSheetScene.instantiate()
+		add_child(sheet)
+		var nickname: String = sheet.get_node("Panel/VB/IdentityHB/IdentityVB/NicknameRow/Value").text
+		var level: String = sheet.get_node("Panel/VB/IdentityHB/IdentityVB/LevelExpRow/LevelBadge/L").text
+		var exp_max: float = sheet.get_node("Panel/VB/IdentityHB/IdentityVB/LevelExpRow/ExpBar").max_value
+		var exp_value: float = sheet.get_node("Panel/VB/IdentityHB/IdentityVB/LevelExpRow/ExpBar").value
+		var gold: String = sheet.get_node("Panel/VB/IdentityHB/IdentityVB/GoldRow/Value").text
+		var title: String = sheet.get_node("Panel/VB/IdentityHB/IdentityVB/TitleRow/Value").text
+		sheet.queue_free()
+		if nickname != "—": return "nickname stub: expected '—', got '%s'" % nickname
+		if level != "1": return "level stub: expected '1', got '%s'" % level
+		if exp_max != 100.0: return "exp max: expected 100, got %f" % exp_max
+		if exp_value != 0.0: return "exp value: expected 0, got %f" % exp_value
+		if gold != "0g": return "gold stub: expected '0g', got '%s'" % gold
+		if title != "—": return "title stub: expected '—', got '%s'" % title
+		return ""
+	)

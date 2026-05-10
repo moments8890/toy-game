@@ -9,10 +9,47 @@ extends Control
 # system lands, swap the corresponding stub read for the autoload read —
 # one line per row.
 
+const STUB_LEVEL := 1
+const STUB_EXP := 0
+const STUB_EXP_MAX := 100
+const STUB_GOLD := 0
+const STUB_NICKNAME := "—"
+const STUB_TITLE := "—"
+
+# Skill list — id is structural (for future Skills autoload), glyph is the
+# v1 placeholder, name is the displayed Chinese label. Order matches the
+# 2×3 grid (left col top→bottom, right col top→bottom).
+const SKILLS := [
+	{"id": "planting",   "glyph": "❀", "name": "种植"},
+	{"id": "raising",    "glyph": "☘", "name": "养殖"},
+	{"id": "mining",     "glyph": "⛏", "name": "开采"},
+	{"id": "processing", "glyph": "✂", "name": "加工"},
+	{"id": "crafting",   "glyph": "⚙", "name": "制造"},
+	{"id": "building",   "glyph": "⌂", "name": "建设"},
+]
+
+@onready var nickname_value: Label = $Panel/VB/IdentityHB/IdentityVB/NicknameRow/Value
+@onready var level_value: Label = $Panel/VB/IdentityHB/IdentityVB/LevelExpRow/LevelBadge/L
+@onready var exp_bar: ProgressBar = $Panel/VB/IdentityHB/IdentityVB/LevelExpRow/ExpBar
+@onready var exp_value: Label = $Panel/VB/IdentityHB/IdentityVB/LevelExpRow/ExpValue
+@onready var gold_value: Label = $Panel/VB/IdentityHB/IdentityVB/GoldRow/Value
+@onready var title_value: Label = $Panel/VB/IdentityHB/IdentityVB/TitleRow/Value
+
 
 func _ready() -> void:
 	visible = false
+	_render_stubs()
 
 
 func toggle() -> void:
 	visible = not visible
+
+
+func _render_stubs() -> void:
+	nickname_value.text = STUB_NICKNAME
+	level_value.text = "%d" % STUB_LEVEL
+	exp_bar.max_value = float(STUB_EXP_MAX)
+	exp_bar.value = float(STUB_EXP)
+	exp_value.text = "%d/%d" % [STUB_EXP, STUB_EXP_MAX]
+	gold_value.text = "%dg" % STUB_GOLD
+	title_value.text = STUB_TITLE

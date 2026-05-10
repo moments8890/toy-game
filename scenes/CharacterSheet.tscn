@@ -1,7 +1,12 @@
-[gd_scene load_steps=3 format=3 uid="uid://8ode0rw341t2"]
+[gd_scene load_steps=8 format=3 uid="uid://8ode0rw341t2"]
 
 [ext_resource type="Script" path="res://scripts/CharacterSheet.gd" id="1_script"]
 [ext_resource type="StyleBox" path="res://assets/ui/styles/character_sheet_panel.tres" id="2_panel"]
+[ext_resource type="StyleBox" path="res://assets/ui/styles/character_sheet_avatar.tres" id="3_avatar"]
+[ext_resource type="StyleBox" path="res://assets/ui/styles/character_sheet_level_badge.tres" id="4_levelbadge"]
+[ext_resource type="StyleBox" path="res://assets/ui/styles/character_sheet_close_btn.tres" id="5_closebtn"]
+[ext_resource type="StyleBox" path="res://assets/ui/styles/progress_bar_bg.tres" id="6_bar_bg"]
+[ext_resource type="StyleBox" path="res://assets/ui/styles/progress_bar_fill.tres" id="7_bar_fill"]
 
 [node name="CharacterSheet" type="Control"]
 anchors_preset = 15
@@ -29,3 +34,187 @@ offset_right = 260.0
 offset_bottom = 230.0
 mouse_filter = 0
 theme_override_styles/panel = ExtResource("2_panel")
+
+[node name="VB" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeaderRow" type="HBoxContainer" parent="Panel/VB"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Panel/VB/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_font_sizes/font_size = 16
+text = "角色 / Character"
+
+[node name="CloseBtn" type="Button" parent="Panel/VB/HeaderRow"]
+layout_mode = 2
+focus_mode = 0
+theme_override_styles/normal = ExtResource("5_closebtn")
+theme_override_styles/hover = ExtResource("5_closebtn")
+theme_override_styles/pressed = ExtResource("5_closebtn")
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_font_sizes/font_size = 11
+text = "关闭"
+
+[node name="IdentityHB" type="HBoxContainer" parent="Panel/VB"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Avatar" type="Panel" parent="Panel/VB/IdentityHB"]
+custom_minimum_size = Vector2(96, 96)
+layout_mode = 2
+theme_override_styles/panel = ExtResource("3_avatar")
+
+[node name="IdentityVB" type="VBoxContainer" parent="Panel/VB/IdentityHB"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="NicknameRow" type="HBoxContainer" parent="Panel/VB/IdentityHB/IdentityVB"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="L" type="Label" parent="Panel/VB/IdentityHB/IdentityVB/NicknameRow"]
+custom_minimum_size = Vector2(40, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.65, 0.5, 1)
+theme_override_font_sizes/font_size = 11
+text = "昵称"
+
+[node name="Value" type="Label" parent="Panel/VB/IdentityHB/IdentityVB/NicknameRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.95, 0.9, 0.75, 1)
+theme_override_font_sizes/font_size = 12
+text = "—"
+
+[node name="LevelExpRow" type="HBoxContainer" parent="Panel/VB/IdentityHB/IdentityVB"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LevelBadge" type="Panel" parent="Panel/VB/IdentityHB/IdentityVB/LevelExpRow"]
+custom_minimum_size = Vector2(40, 18)
+layout_mode = 2
+theme_override_styles/panel = ExtResource("4_levelbadge")
+
+[node name="LvLabel" type="Label" parent="Panel/VB/IdentityHB/IdentityVB/LevelExpRow/LevelBadge"]
+layout_mode = 0
+offset_left = 4.0
+offset_right = 16.0
+offset_bottom = 18.0
+theme_override_colors/font_color = Color(0.18, 0.1, 0.04, 1)
+theme_override_font_sizes/font_size = 9
+text = "Lv"
+
+[node name="L" type="Label" parent="Panel/VB/IdentityHB/IdentityVB/LevelExpRow/LevelBadge"]
+layout_mode = 0
+offset_left = 18.0
+offset_right = 38.0
+offset_bottom = 18.0
+theme_override_colors/font_color = Color(0.18, 0.1, 0.04, 1)
+theme_override_font_sizes/font_size = 11
+text = "1"
+horizontal_alignment = 1
+
+[node name="ExpBar" type="ProgressBar" parent="Panel/VB/IdentityHB/IdentityVB/LevelExpRow"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 100.0
+value = 0.0
+show_percentage = false
+theme_override_styles/background = ExtResource("6_bar_bg")
+theme_override_styles/fill = ExtResource("7_bar_fill")
+
+[node name="ExpValue" type="Label" parent="Panel/VB/IdentityHB/IdentityVB/LevelExpRow"]
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.65, 0.5, 1)
+theme_override_font_sizes/font_size = 10
+text = "0/100"
+horizontal_alignment = 2
+
+[node name="EnergyRow" type="HBoxContainer" parent="Panel/VB/IdentityHB/IdentityVB"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="L" type="Label" parent="Panel/VB/IdentityHB/IdentityVB/EnergyRow"]
+custom_minimum_size = Vector2(40, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 1, 0.55, 1)
+theme_override_font_sizes/font_size = 11
+text = "体力"
+
+[node name="EnergyBar" type="ProgressBar" parent="Panel/VB/IdentityHB/IdentityVB/EnergyRow"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 100.0
+value = 100.0
+show_percentage = false
+theme_override_styles/background = ExtResource("6_bar_bg")
+theme_override_styles/fill = ExtResource("7_bar_fill")
+
+[node name="EnergyValue" type="Label" parent="Panel/VB/IdentityHB/IdentityVB/EnergyRow"]
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.65, 0.5, 1)
+theme_override_font_sizes/font_size = 10
+text = "100/100"
+horizontal_alignment = 2
+
+[node name="GoldRow" type="HBoxContainer" parent="Panel/VB/IdentityHB/IdentityVB"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="L" type="Label" parent="Panel/VB/IdentityHB/IdentityVB/GoldRow"]
+custom_minimum_size = Vector2(40, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.65, 0.5, 1)
+theme_override_font_sizes/font_size = 11
+text = "金币"
+
+[node name="Value" type="Label" parent="Panel/VB/IdentityHB/IdentityVB/GoldRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.85, 0.45, 1)
+theme_override_font_sizes/font_size = 12
+text = "0g"
+
+[node name="TitleRow" type="HBoxContainer" parent="Panel/VB/IdentityHB/IdentityVB"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="L" type="Label" parent="Panel/VB/IdentityHB/IdentityVB/TitleRow"]
+custom_minimum_size = Vector2(40, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.65, 0.5, 1)
+theme_override_font_sizes/font_size = 11
+text = "称号"
+
+[node name="Value" type="Label" parent="Panel/VB/IdentityHB/IdentityVB/TitleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.85, 0.65, 0.3, 1)
+theme_override_font_sizes/font_size = 12
+text = "—"
+
+[node name="HSep" type="HSeparator" parent="Panel/VB"]
+layout_mode = 2
+
+[node name="SkillsHeader" type="Label" parent="Panel/VB"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_font_sizes/font_size = 13
+text = "技能 / Skills"
+
+[node name="SkillsGrid" type="GridContainer" parent="Panel/VB"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 6
