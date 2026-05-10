@@ -60,8 +60,8 @@ func _ready() -> void:
 # Subclasses can override _apply_demo_tuning() to retune further.
 func _apply_demo_tuning() -> void:
 	Tuning.farm_hole_decay = 6.0           # was 60s — hole fills back in scenario
-	Tuning.drop_pickup_lifetime = 8.0      # was 60s — dropoff disappears
-	Tuning.drop_blink_last_seconds = 2.0   # was 10s — last 25% of life blinks
+	Tuning.drop_pickup_lifetime = 12.0     # was 60s — covers all harvest beats with slack
+	Tuning.drop_blink_last_seconds = 3.0   # was 10s — last 25% of life blinks
 
 
 # Override in concrete demos.
