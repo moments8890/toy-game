@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>LMZY drop system — before vs after</title>
+<style>
+  :root {
+    --bg: #0d0a08;
+    --panel: #1a1410;
+    --border: #c08e3f;
+    --inset-bg: #14100b;
+    --inset-border: #5e4524;
+    --text: #f0e2c4;
+    --label-r: #d8d8e2;
+    --label-i: #f1bc8c;
+    --label-cu: #ff8c5a;
+    --terrain: #5a594f;
+    --tile: #74746d;
+    --tile-border: #3a3a36;
+    --player: #b063e0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, ui-monospace, "Menlo", monospace;
+    padding: 24px; min-height: 100vh;
+  }
+  h1 { font-size: 22px; color: #ffd47a; margin-bottom: 4px; font-weight: 500; }
+  .subtitle { color: #a89272; font-size: 12px; margin-bottom: 18px; line-height: 1.6; }
+  .subtitle strong { color: #ffd47a; }
+  .panels {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 18px;
+    max-width: 1200px;
+  }
+  .panel {
+    background: var(--panel); border: 2px solid var(--border);
+    border-radius: 6px; padding: 14px;
+    box-shadow: 0 0 24px rgba(192,142,63,0.06);
+  }
+  .panel h2 { font-size: 15px; color: #ffd47a; margin-bottom: 2px; font-weight: 500; }
+  .panel-tag {
+    font-size: 10px; color: #a89272; margin-bottom: 10px;
+    text-transform: uppercase; letter-spacing: 1px;
+  }
+  .stage {
+    width: 100%; aspect-ratio: 4 / 3;
+    background: var(--terrain); position: relative;
+    border: 2px solid var(--inset-border); border-radius: 4px;
+    overflow: hidden; margin-bottom: 10px;
+    background-image:
+      radial-gradient(circle at 30% 40%, rgba(0,0,0,0.10) 1px, transparent 2px),
+      radial-gradient(circle at 60% 70%, rgba(0,0,0,0.08) 1px, transparent 2px),
+      radial-gradient(circle at 80% 20%, rgba(0,0,0,0.10) 1px, transparent 2px);
+    background-size: 30px 30px, 50px 50px, 70px 70px;
+    cursor: default;
+  }
+  .mining-tile {
+    position: absolute; width: 96px; height: 96px;
+    background: var(--tile); border: 1px solid var(--tile-border);
+    background-image:
+      radial-gradient(circle at 30% 40%, rgba(0,0,0,0.18) 2px, transparent 3px),
+      radial-gradient(circle at 65% 60%, rgba(0,0,0,0.14) 2px, transparent 3px),
+      radial-gradient(circle at 50% 80%, rgba(255,255,255,0.06) 1px, transparent 2px);
+    background-size: 30px 30px;
+  }
+  .player {
+    position: absolute; width: 24px; height: 32px;
+    background: var(--player); border-radius: 4px;
+    box-shadow: 0 1px 0 rgba(0,0,0,0.4);
+    z-index: 5;
+    transition: left 0.06s linear, top 0.06s linear;
+  }
+  .player::after {
+    content: ''; position: absolute;
+    top: -8px; left: 50%; transform: translateX(-50%);
+    width: 8px; height: 8px; border-radius: 50%;
+    background: rgba(255, 220, 130, 0.9);
+    box-shadow: 0 0 4px rgba(255, 200, 90, 0.6);
+    opacity: 0.9;
+  }
+  .swing-flash {
+    position: absolute; width: 96px; height: 96px;
+    background: rgba(255,212,122,0.35); border-radius: 4px;
+    pointer-events: none; opacity: 0;
+    animation: swing-flash 0.3s ease-out forwards;
+  }
+  @keyframes swing-flash {
+    0% { opacity: 0; transform: scale(0.85); }
+    50% { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: scale(1.08); }
+  }
+
+  .drop {
+    position: absolute; width: 16px; height: 16px;
+    border-radius: 2px;
+    cursor: pointer;
+    box-shadow: 0 1px 0 rgba(0,0,0,0.45);
+    z-index: 3;
+  }
+  .drop-rock { background: #82828c; border: 1px solid #4a4a52; }
+  .drop-iron { background: #a96e50; border: 1px solid #5a3a25; }
+  .drop-copper { background: #c87038; border: 1px solid #6a3920; }
+  .drop::after {
+    content: ''; position: absolute; top: 2px; left: 2px;
+    width: 5px; height: 2px;
+    background: rgba(255,255,255,0.45); border-radius: 1px;
+  }
+
+  /* Two-layer animation: outer = vertical motion, inner = nothing for now */
+  /* spawn arc */
+  @keyframes spawn-arc {
+    0%   { transform: translateY(0); }
+    50%  { transform: translateY(-14px); }
+    100% { transform: translateY(0); }
+  }
+  /* idle hover bob */
+  @keyframes hover {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-3px); }
+  }
+  /* expiry blink (alpha) */
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.3; }
+  }
+  .drop.spawning {
+    animation: spawn-arc 0.35s ease-out forwards;
+  }
+  .drop.idle {
+    animation: hover 1.5s ease-in-out infinite;
+  }
+  .drop.expiring {
+    animation: hover 1.5s ease-in-out infinite, blink 0.33s linear infinite;
+  }
+
+  .pickup-flash {
+    position: absolute; width: 16px; height: 16px;
+    pointer-events: none;
+    border-radius: 2px;
+    animation: pickup-flash 0.5s ease-out forwards;
+    z-index: 4;
+  }
+  @keyframes pickup-flash {
+    0%   { opacity: 1; transform: scale(1) translateY(0); }
+    100% { opacity: 0; transform: scale(2.5) translateY(-12px); }
+  }
+
+  .hud {
+    background: var(--inset-bg); border: 2px solid var(--inset-border);
+    border-radius: 4px; padding: 8px 12px;
+    display: flex; gap: 14px;
+    font-size: 13px; margin-bottom: 10px;
+  }
+  .hud-label { transition: transform 0.15s, color 0.15s; display: inline-block; min-width: 36px; }
+  .hud-label.pulse { transform: scale(1.4); color: #ffd47a !important; }
+  .label-r  { color: var(--label-r); }
+  .label-i  { color: var(--label-i); }
+  .label-cu { color: var(--label-cu); }
+
+  .controls { display: flex; gap: 6px; flex-wrap: wrap; }
+  button {
+    background: #2a1f15; color: var(--text);
+    border: 1px solid var(--inset-border); padding: 6px 10px;
+    border-radius: 3px; cursor: pointer;
+    font-family: inherit; font-size: 11px;
+  }
+  button:hover { background: #3a2a1d; border-color: var(--border); }
+  button.active { background: #5a3f22; border-color: #ffd47a; color: #ffd47a; }
+
+  .stage-instructions {
+    position: absolute; bottom: 6px; left: 8px;
+    font-size: 10px; color: rgba(255,255,255,0.45);
+    pointer-events: none;
+  }
+
+  .legend {
+    grid-column: 1 / -1; max-width: 1200px;
+    background: var(--panel); border: 2px solid var(--inset-border);
+    border-radius: 6px; padding: 14px 16px; margin-top: 14px;
+    font-size: 12px; line-height: 1.65;
+  }
+  .legend strong { color: #ffd47a; }
+  .legend .swatch {
+    display: inline-block; padding: 1px 7px; border-radius: 2px;
+    color: #000; font-weight: 500; margin: 0 2px;
+  }
+  .legend .row { margin-bottom: 6px; }
+  .legend .row:last-child { margin-bottom: 0; }
+  kbd {
+    background: var(--inset-bg); border: 1px solid var(--inset-border);
+    border-radius: 3px; padding: 1px 5px; font-size: 11px;
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+  <h1>LMZY drop system — before vs after</h1>
+  <p class="subtitle">
+    Click <strong>auto-mine</strong> on either panel to swing every 1.2s.
+    Drop lifetime compressed to <strong>4s</strong> for the demo (real game = 60s);
+    last <strong>1s</strong> blinks for expiry warning.
+    <br>
+    <strong>After panel:</strong> <kbd>WASD</kbd> / <kbd>arrows</kbd> to move ·
+    <kbd>SPACE</kbd> to swing · click drops or walk over them to pick up.
+  </p>
+
+  <div class="panels">
+    <!-- BEFORE -->
+    <div class="panel">
+      <h2>Before — auto-credit</h2>
+      <div class="panel-tag">2026-05-09 · what ships today</div>
+      <div class="stage" id="stage-before">
+        <div class="mining-tile" style="left: 152px; top: 100px;"></div>
+        <div class="player" style="left: 168px; top: 220px;"></div>
+        <div class="stage-instructions">no drop entities · counter ticks instantly</div>
+      </div>
+      <div class="hud">
+        <span class="hud-label label-r" id="hud-r-before">R 0</span>
+        <span class="hud-label label-i" id="hud-i-before">I 0</span>
+        <span class="hud-label label-cu" id="hud-cu-before">Cu 0</span>
+      </div>
+      <div class="controls">
+        <button id="auto-before" onclick="toggleAuto('before')">▶ auto-mine</button>
+        <button onclick="swing('before')">⛏ swing once</button>
+        <button onclick="reset('before')">reset</button>
+      </div>
+    </div>
+
+    <!-- AFTER -->
+    <div class="panel">
+      <h2>After — ground-drop + pickup</h2>
+      <div class="panel-tag">DROP_SYSTEM.md · proposed</div>
+      <div class="stage" id="stage-after">
+        <div class="mining-tile" style="left: 152px; top: 100px;"></div>
+        <div class="player" id="player-after" style="left: 168px; top: 220px;"></div>
+        <div class="stage-instructions">drops spawn · pop arc · hover bob · last 1s blinks</div>
+      </div>
+      <div class="hud">
+        <span class="hud-label label-r" id="hud-r-after">R 0</span>
+        <span class="hud-label label-i" id="hud-i-after">I 0</span>
+        <span class="hud-label label-cu" id="hud-cu-after">Cu 0</span>
+      </div>
+      <div class="controls">
+        <button id="auto-after" onclick="toggleAuto('after')">▶ auto-mine</button>
+        <button onclick="swing('after')">⛏ swing once (or SPACE)</button>
+        <button onclick="reset('after')">reset</button>
+      </div>
+    </div>
+
+    <div class="legend">
+      <div class="row">
+        <strong>Drop colors:</strong>
+        <span class="swatch" style="background:#82828c;">rock 70%</span>
+        <span class="swatch" style="background:#a96e50; color:#fff;">iron 20%</span>
+        <span class="swatch" style="background:#c87038; color:#fff;">copper 10%</span>
+      </div>
+      <div class="row">
+        <strong>Animation phases (after panel):</strong>
+        spawn arc (0.35s, +14px pop and settle) →
+        idle hover (1.5s sine bob, ±3px) →
+        expiry blink (last ~1s, alpha pulses 30% / 100% at 3 Hz) →
+        if not picked up, fades out and is lost forever.
+      </div>
+      <div class="row">
+        <strong>Pickup interactions (after panel):</strong>
+        walk-over (Area2D collision, radius 20px) <em>or</em> left-click on drop sprite. Same-frame credit, HUD pulses on increment.
+      </div>
+      <div class="row">
+        <strong>Compare visually:</strong> on the Before panel the counter just ticks — no spatial trace of the haul.
+        On the After panel, mining produces a constellation of drops on the ground; sweeping back through them turns the walk-back beat into satisfying feedback.
+      </div>
+    </div>
+  </div>
+
+<script>
+const STAGE_W = 384, STAGE_H = 288;
+const TILE_X = 152, TILE_Y = 100, TILE_W = 96, TILE_H = 96;
+const TILE_CENTER_X = TILE_X + TILE_W / 2;
+const TILE_CENTER_Y = TILE_Y + TILE_H / 2;
+
+const DROP_LIFETIME_MS  = 4000;
+const DROP_BLINK_AT_MS  = 3000;
+const PLAYER_SPEED      = 2.4;
+const AUTO_INTERVAL_MS  = 1200;
+
+const ORE_TABLE = [
+  { id: 'rock',   cls: 'drop-rock',   label: 'R',  weight: 0.7 },
+  { id: 'iron',   cls: 'drop-iron',   label: 'I',  weight: 0.2 },
+  { id: 'copper', cls: 'drop-copper', label: 'Cu', weight: 0.1 },
+];
+
+function rollOre() {
+  const r = Math.random();
+  let acc = 0;
+  for (const o of ORE_TABLE) {
+    acc += o.weight;
+    if (r < acc) return o;
+  }
+  return ORE_TABLE[ORE_TABLE.length - 1];
+}
+
+const state = {
+  before: { counts: { rock: 0, iron: 0, copper: 0 }, autoTimer: null },
+  after:  { counts: { rock: 0, iron: 0, copper: 0 }, autoTimer: null,
+            drops: new Set(), playerX: 168, playerY: 220 },
+};
+
+// ── HUD wiring ───────────────────────────────────────────────────
+function hudId(panel, oreId) {
+  const k = oreId === 'rock' ? 'r' : oreId === 'iron' ? 'i' : 'cu';
+  return `hud-${k}-${panel}`;
+}
+function updateHud(panel) {
+  for (const ore of ORE_TABLE) {
+    document.getElementById(hudId(panel, ore.id)).textContent =
+      `${ore.label} ${state[panel].counts[ore.id]}`;
+  }
+}
+function pulseHud(panel, oreId) {
+  const el = document.getElementById(hudId(panel, oreId));
+  el.classList.add('pulse');
+  setTimeout(() => el.classList.remove('pulse'), 200);
+}
+
+// ── BEFORE: instant credit ───────────────────────────────────────
+function swingBefore() {
+  flashSwing(document.getElementById('stage-before'));
+  const ore = rollOre();
+  state.before.counts[ore.id]++;
+  updateHud('before');
+  pulseHud('before', ore.id);
+}
+
+// ── AFTER: drop entity ───────────────────────────────────────────
+function swingAfter() {
+  flashSwing(document.getElementById('stage-after'));
+  const ore = rollOre();
+  spawnDrop(ore);
+}
+
+function spawnDrop(ore) {
+  const stage = document.getElementById('stage-after');
+  const drop = document.createElement('div');
+  drop.className = `drop ${ore.cls} spawning`;
+  drop.dataset.ore = ore.id;
+
+  // Random offset around tile center so multiple drops don't overlap
+  const offsetX = (Math.random() - 0.5) * 60;
+  const offsetY = (Math.random() - 0.5) * 40;
+  const x = TILE_CENTER_X + offsetX - 8;
+  const y = TILE_CENTER_Y + offsetY - 8;
+  drop.style.left = `${x}px`;
+  drop.style.top  = `${y}px`;
+  drop.dataset.x = x;
+  drop.dataset.y = y;
+  stage.appendChild(drop);
+  state.after.drops.add(drop);
+
+  // Spawn arc → idle hover
+  setTimeout(() => {
+    if (!drop.parentElement) return;
+    drop.classList.remove('spawning');
+    drop.classList.add('idle');
+  }, 350);
+
+  // Idle hover → expiry blink
+  setTimeout(() => {
+    if (!drop.parentElement) return;
+    drop.classList.remove('idle');
+    drop.classList.add('expiring');
+  }, DROP_BLINK_AT_MS);
+
+  // Lifetime up — fade out and remove
+  setTimeout(() => {
+    if (!drop.parentElement) return;
+    drop.style.transition = 'opacity 0.3s';
+    drop.style.opacity = '0';
+    setTimeout(() => {
+      drop.remove();
+      state.after.drops.delete(drop);
+    }, 300);
+  }, DROP_LIFETIME_MS);
+
+  drop.onclick = (e) => {
+    e.stopPropagation();
+    pickupDrop(drop, ore);
+  };
+}
+
+function pickupDrop(drop, ore) {
+  if (!drop.parentElement) return;
+  const stage = document.getElementById('stage-after');
+  const flash = document.createElement('div');
+  flash.className = `pickup-flash ${ore.cls}`;
+  flash.style.left = drop.style.left;
+  flash.style.top  = drop.style.top;
+  stage.appendChild(flash);
+  setTimeout(() => flash.remove(), 500);
+
+  drop.remove();
+  state.after.drops.delete(drop);
+  state.after.counts[ore.id]++;
+  updateHud('after');
+  pulseHud('after', ore.id);
+}
+
+// ── Swing flash overlay ──────────────────────────────────────────
+function flashSwing(stage) {
+  const flash = document.createElement('div');
+  flash.className = 'swing-flash';
+  flash.style.left = `${TILE_X}px`;
+  flash.style.top  = `${TILE_Y}px`;
+  stage.appendChild(flash);
+  setTimeout(() => flash.remove(), 300);
+}
+
+// ── Player movement (AFTER panel only) ───────────────────────────
+const keys = new Set();
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  keys.add(k);
+  if (k === ' ') {
+    e.preventDefault();
+    swing('after');
+  }
+});
+window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+
+function moveLoop() {
+  let dx = 0, dy = 0;
+  if (keys.has('w') || keys.has('arrowup'))    dy -= 1;
+  if (keys.has('s') || keys.has('arrowdown'))  dy += 1;
+  if (keys.has('a') || keys.has('arrowleft'))  dx -= 1;
+  if (keys.has('d') || keys.has('arrowright')) dx += 1;
+  if (dx !== 0 || dy !== 0) {
+    const len = Math.sqrt(dx*dx + dy*dy);
+    dx /= len; dy /= len;
+    state.after.playerX = Math.max(0, Math.min(STAGE_W - 24, state.after.playerX + dx * PLAYER_SPEED));
+    state.after.playerY = Math.max(0, Math.min(STAGE_H - 32, state.after.playerY + dy * PLAYER_SPEED));
+    const player = document.getElementById('player-after');
+    player.style.left = `${state.after.playerX}px`;
+    player.style.top  = `${state.after.playerY}px`;
+  }
+
+  // Walk-over pickup detection (every frame, even standing still — ok)
+  const playerCx = state.after.playerX + 12;
+  const playerCy = state.after.playerY + 16;
+  for (const drop of [...state.after.drops]) {
+    const x  = parseFloat(drop.dataset.x);
+    const y  = parseFloat(drop.dataset.y);
+    const ddx = playerCx - (x + 8);
+    const ddy = playerCy - (y + 8);
+    if (ddx*ddx + ddy*ddy < 400) { // ~20px radius
+      const ore = ORE_TABLE.find(o => o.id === drop.dataset.ore);
+      pickupDrop(drop, ore);
+    }
+  }
+  requestAnimationFrame(moveLoop);
+}
+moveLoop();
+
+// ── Buttons ──────────────────────────────────────────────────────
+function swing(panel) {
+  if (panel === 'before') swingBefore();
+  else swingAfter();
+}
+function toggleAuto(panel) {
+  const btn = document.getElementById(`auto-${panel}`);
+  if (state[panel].autoTimer) {
+    clearInterval(state[panel].autoTimer);
+    state[panel].autoTimer = null;
+    btn.textContent = '▶ auto-mine';
+    btn.classList.remove('active');
+  } else {
+    state[panel].autoTimer = setInterval(() => swing(panel), AUTO_INTERVAL_MS);
+    btn.textContent = '⏸ stop';
+    btn.classList.add('active');
+  }
+}
+function reset(panel) {
+  if (state[panel].autoTimer) {
+    clearInterval(state[panel].autoTimer);
+    state[panel].autoTimer = null;
+    const b = document.getElementById(`auto-${panel}`);
+    b.textContent = '▶ auto-mine';
+    b.classList.remove('active');
+  }
+  state[panel].counts = { rock: 0, iron: 0, copper: 0 };
+  if (panel === 'after') {
+    for (const drop of state.after.drops) drop.remove();
+    state.after.drops.clear();
+  }
+  updateHud(panel);
+}
+
+// Initial paint
+updateHud('before');
+updateHud('after');
+</script>
+</body>
+</html>
