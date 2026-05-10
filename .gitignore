@@ -20,3 +20,9 @@ builds/
 
 # Superpowers brainstorming sessions
 .superpowers/
+
+# VitePress wiki
+node_modules/
+.vitepress/dist/
+.vitepress/cache/
+.gstack/
