@@ -1207,3 +1207,24 @@ func _run_character_sheet_tests() -> void:
 		if post != true: return "expected sheet visible after action, still hidden"
 		return ""
 	)
+
+	_run("HUD instances CharacterSheet and _on_action('char') toggles it", func():
+		var hud_scene = preload("res://scenes/HUD.tscn")
+		var hud = hud_scene.instantiate()
+		add_child(hud)
+		# `_on_action` is a direct method call — it doesn't depend on the
+		# deferred player/weather wiring, so no need to wait a frame here.
+		# The deferred minimap setup might log a warning ("no player found"),
+		# which is harmless for this test.
+		var sheet: Control = hud.get_node_or_null("CharacterSheet")
+		if sheet == null:
+			hud.queue_free()
+			return "HUD has no CharacterSheet child"
+		var pre: bool = sheet.visible
+		hud._on_action("char")
+		var post: bool = sheet.visible
+		hud.queue_free()
+		if pre != false: return "sheet should start hidden, was visible"
+		if post != true: return "_on_action('char') should open sheet, still hidden"
+		return ""
+	)

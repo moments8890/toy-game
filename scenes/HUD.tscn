@@ -1,10 +1,10 @@
-[gd_scene load_steps=11 format=3 uid="uid://da8yyj6u2ktgp"]
+[gd_scene load_steps=10 format=3 uid="uid://da8yyj6u2ktgp"]
 
 [ext_resource type="Script" uid="uid://0ns1t2sm8phb" path="res://scripts/HUD.gd" id="1"]
 [ext_resource type="StyleBox" path="res://assets/ui/styles/log_tab_normal.tres" id="2_tabnorm"]
-[ext_resource type="StyleBox" path="res://assets/ui/styles/log_tab_active.tres" id="3_tabact"]
-[ext_resource type="Script" path="res://scripts/BagSlot.gd" id="4_bagslot"]
+[ext_resource type="Script" uid="uid://imadkp8r1c48" path="res://scripts/BagSlot.gd" id="4_bagslot"]
 [ext_resource type="StyleBox" path="res://assets/ui/styles/held_box.tres" id="5_heldbox"]
+[ext_resource type="PackedScene" path="res://scenes/CharacterSheet.tscn" id="6_charsheet"]
 
 [sub_resource type="StyleBoxFlat" id="panel_style"]
 content_margin_left = 8.0
@@ -58,18 +58,6 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
-[sub_resource type="StyleBoxFlat" id="btn_style"]
-bg_color = Color(0.18, 0.14, 0.08, 0.9)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.55, 0.4, 0.22, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1")
 
@@ -85,15 +73,14 @@ theme_override_constants/separation = 14
 [node name="Avatar" type="Panel" parent="PlayerCard/HB"]
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
-mouse_default_cursor_shape = 2
 tooltip_text = "Character (C)"
+mouse_default_cursor_shape = 2
 theme_override_styles/panel = SubResource("avatar_round")
 
 [node name="Face" type="Label" parent="PlayerCard/HB/Avatar"]
 layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(1, 0.85, 0.45, 1)
 theme_override_font_sizes/font_size = 22
 text = "F"
@@ -210,7 +197,7 @@ stretch = true
 
 [node name="MinimapViewport" type="SubViewport" parent="MinimapPanel/VB/MapContainer"]
 handle_input_locally = false
-size = Vector2i(172, 130)
+size = Vector2i(170, 130)
 render_target_update_mode = 4
 
 [node name="MinimapCamera" type="Camera2D" parent="MinimapPanel/VB/MapContainer/MinimapViewport"]
@@ -239,16 +226,16 @@ theme_override_constants/separation = 2
 custom_minimum_size = Vector2(70, 22)
 layout_mode = 2
 focus_mode = 0
-theme_override_styles/normal = ExtResource("2_tabnorm")
 theme_override_font_sizes/font_size = 10
+theme_override_styles/normal = ExtResource("2_tabnorm")
 text = "System"
 
 [node name="DebugTab" type="Button" parent="LogPanel/VB/Tabs"]
 custom_minimum_size = Vector2(70, 22)
 layout_mode = 2
 focus_mode = 0
-theme_override_styles/normal = ExtResource("2_tabnorm")
 theme_override_font_sizes/font_size = 10
+theme_override_styles/normal = ExtResource("2_tabnorm")
 text = "Debug"
 
 [node name="LogBox" type="RichTextLabel" parent="LogPanel/VB"]
@@ -279,8 +266,8 @@ theme_override_constants/separation = 6
 [node name="BtnTasks" type="Button" parent="ActionStack/HB"]
 custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
-focus_mode = 0
 tooltip_text = "Tasks (T)"
+focus_mode = 0
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_font_sizes/font_size = 20
 text = "☰"
@@ -289,8 +276,8 @@ flat = true
 [node name="BtnCharacter" type="Button" parent="ActionStack/HB"]
 custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
-focus_mode = 0
 tooltip_text = "Character (C)"
+focus_mode = 0
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_font_sizes/font_size = 20
 text = "☻"
@@ -299,8 +286,8 @@ flat = true
 [node name="BtnMap" type="Button" parent="ActionStack/HB"]
 custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
-focus_mode = 0
 tooltip_text = "Map (M)"
+focus_mode = 0
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_font_sizes/font_size = 20
 text = "⊕"
@@ -309,8 +296,8 @@ flat = true
 [node name="BtnSetting" type="Button" parent="ActionStack/HB"]
 custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
-focus_mode = 0
 tooltip_text = "Settings (O)"
+focus_mode = 0
 theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
 theme_override_font_sizes/font_size = 20
 text = "⚙"
@@ -342,6 +329,7 @@ layout_mode = 2
 theme_override_styles/panel = ExtResource("5_heldbox")
 
 [node name="HeldIcon" type="TextureRect" parent="BagPanel/VB/HeldRow/HeldBox"]
+layout_mode = 0
 offset_left = 1.0
 offset_top = 1.0
 offset_right = 33.0
@@ -365,15 +353,15 @@ text = "info"
 
 [node name="HB" type="GridContainer" parent="BagPanel/VB"]
 layout_mode = 2
-columns = 8
 theme_override_constants/h_separation = 4
 theme_override_constants/v_separation = 4
+columns = 8
 
 [node name="Slot1" type="Panel" parent="BagPanel/VB/HB"]
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
-script = ExtResource("4_bagslot")
 theme_override_styles/panel = SubResource("inset_style")
+script = ExtResource("4_bagslot")
 
 [node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot1"]
 layout_mode = 0
@@ -408,8 +396,8 @@ horizontal_alignment = 2
 [node name="Slot2" type="Panel" parent="BagPanel/VB/HB"]
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
-script = ExtResource("4_bagslot")
 theme_override_styles/panel = SubResource("inset_style")
+script = ExtResource("4_bagslot")
 
 [node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot2"]
 layout_mode = 0
@@ -444,8 +432,8 @@ horizontal_alignment = 2
 [node name="Slot3" type="Panel" parent="BagPanel/VB/HB"]
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
-script = ExtResource("4_bagslot")
 theme_override_styles/panel = SubResource("inset_style")
+script = ExtResource("4_bagslot")
 
 [node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot3"]
 layout_mode = 0
@@ -480,8 +468,8 @@ horizontal_alignment = 2
 [node name="Slot4" type="Panel" parent="BagPanel/VB/HB"]
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
-script = ExtResource("4_bagslot")
 theme_override_styles/panel = SubResource("inset_style")
+script = ExtResource("4_bagslot")
 
 [node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot4"]
 layout_mode = 0
@@ -516,8 +504,8 @@ horizontal_alignment = 2
 [node name="Slot5" type="Panel" parent="BagPanel/VB/HB"]
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
-script = ExtResource("4_bagslot")
 theme_override_styles/panel = SubResource("inset_style")
+script = ExtResource("4_bagslot")
 
 [node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot5"]
 layout_mode = 0
@@ -552,8 +540,8 @@ horizontal_alignment = 2
 [node name="Slot6" type="Panel" parent="BagPanel/VB/HB"]
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
-script = ExtResource("4_bagslot")
 theme_override_styles/panel = SubResource("inset_style")
+script = ExtResource("4_bagslot")
 
 [node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot6"]
 layout_mode = 0
@@ -588,8 +576,8 @@ horizontal_alignment = 2
 [node name="Slot7" type="Panel" parent="BagPanel/VB/HB"]
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
-script = ExtResource("4_bagslot")
 theme_override_styles/panel = SubResource("inset_style")
+script = ExtResource("4_bagslot")
 
 [node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot7"]
 layout_mode = 0
@@ -624,8 +612,8 @@ horizontal_alignment = 2
 [node name="Slot8" type="Panel" parent="BagPanel/VB/HB"]
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
-script = ExtResource("4_bagslot")
 theme_override_styles/panel = SubResource("inset_style")
+script = ExtResource("4_bagslot")
 
 [node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot8"]
 layout_mode = 0
@@ -659,11 +647,13 @@ horizontal_alignment = 2
 
 [node name="Slot9" type="Panel" parent="BagPanel/VB/HB"]
 custom_minimum_size = Vector2(48, 48)
-script = ExtResource("4_bagslot")
+layout_mode = 2
 theme_override_styles/panel = SubResource("inset_style")
+script = ExtResource("4_bagslot")
 
 [node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot9"]
 visible = false
+layout_mode = 0
 offset_left = 8.0
 offset_top = 8.0
 offset_right = 40.0
@@ -672,21 +662,24 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot9"]
+layout_mode = 0
 offset_left = 24.0
 offset_top = 32.0
 offset_right = 45.0
 offset_bottom = 46.0
-theme_override_font_sizes/font_size = 9
 theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 9
 horizontal_alignment = 2
 
 [node name="Slot10" type="Panel" parent="BagPanel/VB/HB"]
 custom_minimum_size = Vector2(48, 48)
-script = ExtResource("4_bagslot")
+layout_mode = 2
 theme_override_styles/panel = SubResource("inset_style")
+script = ExtResource("4_bagslot")
 
 [node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot10"]
 visible = false
+layout_mode = 0
 offset_left = 8.0
 offset_top = 8.0
 offset_right = 40.0
@@ -695,107 +688,121 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot10"]
+layout_mode = 0
 offset_left = 24.0
 offset_top = 32.0
 offset_right = 45.0
 offset_bottom = 46.0
-theme_override_font_sizes/font_size = 9
 theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 9
 horizontal_alignment = 2
 
 [node name="Slot11" type="Panel" parent="BagPanel/VB/HB"]
-custom_minimum_size = Vector2(48, 48)
 self_modulate = Color(1, 1, 1, 0.35)
-script = ExtResource("4_bagslot")
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
 theme_override_styles/panel = SubResource("inset_style")
+script = ExtResource("4_bagslot")
 
 [node name="LockLabel" type="Label" parent="BagPanel/VB/HB/Slot11"]
+layout_mode = 0
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 36.0
 offset_bottom = 36.0
-text = "x"
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(0.7, 0.6, 0.5, 1)
+theme_override_font_sizes/font_size = 14
+text = "x"
 horizontal_alignment = 1
 
 [node name="Slot12" type="Panel" parent="BagPanel/VB/HB"]
-custom_minimum_size = Vector2(48, 48)
 self_modulate = Color(1, 1, 1, 0.35)
-script = ExtResource("4_bagslot")
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
 theme_override_styles/panel = SubResource("inset_style")
+script = ExtResource("4_bagslot")
 
 [node name="LockLabel" type="Label" parent="BagPanel/VB/HB/Slot12"]
+layout_mode = 0
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 36.0
 offset_bottom = 36.0
-text = "x"
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(0.7, 0.6, 0.5, 1)
+theme_override_font_sizes/font_size = 14
+text = "x"
 horizontal_alignment = 1
 
 [node name="Slot13" type="Panel" parent="BagPanel/VB/HB"]
-custom_minimum_size = Vector2(48, 48)
 self_modulate = Color(1, 1, 1, 0.35)
-script = ExtResource("4_bagslot")
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
 theme_override_styles/panel = SubResource("inset_style")
+script = ExtResource("4_bagslot")
 
 [node name="LockLabel" type="Label" parent="BagPanel/VB/HB/Slot13"]
+layout_mode = 0
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 36.0
 offset_bottom = 36.0
-text = "x"
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(0.7, 0.6, 0.5, 1)
+theme_override_font_sizes/font_size = 14
+text = "x"
 horizontal_alignment = 1
 
 [node name="Slot14" type="Panel" parent="BagPanel/VB/HB"]
-custom_minimum_size = Vector2(48, 48)
 self_modulate = Color(1, 1, 1, 0.35)
-script = ExtResource("4_bagslot")
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
 theme_override_styles/panel = SubResource("inset_style")
+script = ExtResource("4_bagslot")
 
 [node name="LockLabel" type="Label" parent="BagPanel/VB/HB/Slot14"]
+layout_mode = 0
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 36.0
 offset_bottom = 36.0
-text = "x"
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(0.7, 0.6, 0.5, 1)
+theme_override_font_sizes/font_size = 14
+text = "x"
 horizontal_alignment = 1
 
 [node name="Slot15" type="Panel" parent="BagPanel/VB/HB"]
-custom_minimum_size = Vector2(48, 48)
 self_modulate = Color(1, 1, 1, 0.35)
-script = ExtResource("4_bagslot")
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
 theme_override_styles/panel = SubResource("inset_style")
+script = ExtResource("4_bagslot")
 
 [node name="LockLabel" type="Label" parent="BagPanel/VB/HB/Slot15"]
+layout_mode = 0
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 36.0
 offset_bottom = 36.0
-text = "x"
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(0.7, 0.6, 0.5, 1)
+theme_override_font_sizes/font_size = 14
+text = "x"
 horizontal_alignment = 1
 
 [node name="Slot16" type="Panel" parent="BagPanel/VB/HB"]
-custom_minimum_size = Vector2(48, 48)
 self_modulate = Color(1, 1, 1, 0.35)
-script = ExtResource("4_bagslot")
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
 theme_override_styles/panel = SubResource("inset_style")
+script = ExtResource("4_bagslot")
 
 [node name="LockLabel" type="Label" parent="BagPanel/VB/HB/Slot16"]
+layout_mode = 0
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 36.0
 offset_bottom = 36.0
-text = "x"
-theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(0.7, 0.6, 0.5, 1)
+theme_override_font_sizes/font_size = 14
+text = "x"
 horizontal_alignment = 1
 
+[node name="CharacterSheet" parent="." instance=ExtResource("6_charsheet")]

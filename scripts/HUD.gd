@@ -116,13 +116,11 @@ func _on_avatar_input(event: InputEvent) -> void:
 
 
 func _on_action(name: String) -> void:
-	# Single entry point for ActionStack triggers (button click OR keyboard
-	# hotkey). When the corresponding overlay scenes land, dispatch here:
-	#   match name:
-	#     "tasks":    $TasksOverlay.toggle()
-	#     "char":     $CharacterSheet.toggle()
-	#     ...
-	Log.debug("Action: %s (no panel yet)" % name)
+	match name:
+		"char":
+			$CharacterSheet.toggle()
+		_:
+			Log.debug("Action: %s (no panel yet)" % name)
 
 
 func _on_held_action(action: String) -> void:
