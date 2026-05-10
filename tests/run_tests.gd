@@ -1126,3 +1126,26 @@ func _run_character_sheet_tests() -> void:
 		if row_count != 6: return "expected 6 skill rows, got %d" % row_count
 		return ""
 	)
+
+	_run("CharacterSheet energy bar updates when Stats.energy changes", func():
+		Stats.energy = Stats.max_energy  # known starting state
+		var sheet = CharacterSheetScene.instantiate()
+		add_child(sheet)
+		var bar: ProgressBar = sheet.get_node("Panel/VB/IdentityHB/IdentityVB/EnergyRow/EnergyBar")
+		var value_label: Label = sheet.get_node("Panel/VB/IdentityHB/IdentityVB/EnergyRow/EnergyValue")
+		var initial_bar: float = bar.value
+		var initial_text: String = value_label.text
+		Stats.try_spend(40)
+		var post_bar: float = bar.value
+		var post_text: String = value_label.text
+		sheet.queue_free()
+		if initial_bar != float(Stats.max_energy):
+			return "initial bar: expected %d, got %f" % [Stats.max_energy, initial_bar]
+		if initial_text != "%d/%d" % [Stats.max_energy, Stats.max_energy]:
+			return "initial text: got '%s'" % initial_text
+		if post_bar != float(Stats.max_energy - 40):
+			return "post-spend bar: expected %d, got %f" % [Stats.max_energy - 40, post_bar]
+		if post_text != "%d/%d" % [Stats.max_energy - 40, Stats.max_energy]:
+			return "post-spend text: got '%s'" % post_text
+		return ""
+	)

@@ -35,6 +35,8 @@ const SkillRowScene := preload("res://scenes/SkillRow.tscn")
 @onready var exp_bar: ProgressBar = $Panel/VB/IdentityHB/IdentityVB/LevelExpRow/ExpBar
 @onready var exp_value: Label = $Panel/VB/IdentityHB/IdentityVB/LevelExpRow/ExpValue
 @onready var gold_value: Label = $Panel/VB/IdentityHB/IdentityVB/GoldRow/Value
+@onready var energy_bar: ProgressBar = $Panel/VB/IdentityHB/IdentityVB/EnergyRow/EnergyBar
+@onready var energy_value: Label = $Panel/VB/IdentityHB/IdentityVB/EnergyRow/EnergyValue
 @onready var title_value: Label = $Panel/VB/IdentityHB/IdentityVB/TitleRow/Value
 @onready var skills_grid: GridContainer = $Panel/VB/SkillsGrid
 
@@ -43,6 +45,8 @@ func _ready() -> void:
 	visible = false
 	_render_stubs()
 	_populate_skills()
+	Stats.energy_changed.connect(_on_energy_changed)
+	_on_energy_changed(Stats.energy, Stats.max_energy)
 
 
 func toggle() -> void:
@@ -65,3 +69,9 @@ func _populate_skills() -> void:
 		skills_grid.add_child(row)
 		# Stub: every skill at Lv 0 / 0% until a Skills autoload lands.
 		row.configure(skill["id"], skill["glyph"], skill["name"], 0, 0.0)
+
+
+func _on_energy_changed(value: int, max_value: int) -> void:
+	energy_bar.max_value = float(max_value)
+	energy_bar.value = float(value)
+	energy_value.text = "%d/%d" % [value, max_value]
