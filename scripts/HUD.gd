@@ -44,11 +44,12 @@ const TAB_NORMAL_STYLE := preload("res://assets/ui/styles/log_tab_normal.tres")
 const TAB_ACTIVE_STYLE := preload("res://assets/ui/styles/log_tab_active.tres")
 
 const TOOL_TEXTURES := {
-	"shovel":  preload("res://assets/tools_graybox/tool_hoe.png"),
-	"seed":    preload("res://assets/tools_graybox/tool_seed.png"),
-	"water":   preload("res://assets/tools_graybox/tool_water.png"),
-	"sickle":  preload("res://assets/tools_graybox/tool_sickle.png"),
-	"pickaxe": preload("res://assets/tools_graybox/tool_pickaxe.png"),
+	"shovel":        preload("res://assets/tools_graybox/tool_hoe.png"),
+	"seed":          preload("res://assets/tools_graybox/tool_seed.png"),
+	"water":         preload("res://assets/tools_graybox/tool_water.png"),
+	"sickle":        preload("res://assets/tools_graybox/tool_sickle.png"),
+	"pickaxe_stone": preload("res://assets/tools_graybox/tool_pickaxe.png"),
+	"pickaxe_iron":  preload("res://assets/tools_graybox/tool_pickaxe.png"),
 }
 
 # Bag is a 2x8 grid (16 slots). Default 10 are unlocked; the last 6 are

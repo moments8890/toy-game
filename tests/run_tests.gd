@@ -342,7 +342,7 @@ func _run_mining_tests() -> void:
 	_run("pickaxe on a mining tile returns true (action succeeded)", func():
 		var f = _new_field()
 		var t = f.tiles[0][0]
-		var ok = t.use_tool("pickaxe")
+		var ok = t.use_tool("pickaxe_stone")
 		f.queue_free()
 		if not ok: return "use_tool returned false"
 		return ""
@@ -352,7 +352,7 @@ func _run_mining_tests() -> void:
 		var f = _new_field()
 		var t = f.tiles[0][0]
 		var before = DropSystem.active_drop_count()
-		t.use_tool("pickaxe")
+		t.use_tool("pickaxe_stone")
 		var after = DropSystem.active_drop_count()
 		# Cleanup spawned drops so they don't leak between tests
 		for d in get_tree().get_nodes_in_group("drop"): d.queue_free()
@@ -364,7 +364,7 @@ func _run_mining_tests() -> void:
 	_run("spawned drop's item id is one of rock/iron_ore/copper_ore", func():
 		var f = _new_field()
 		var t = f.tiles[0][0]
-		t.use_tool("pickaxe")
+		t.use_tool("pickaxe_stone")
 		var drops = get_tree().get_nodes_in_group("drop")
 		var id := ""
 		if drops.size() > 0 and drops[0].item_def != null:
@@ -391,7 +391,7 @@ func _run_mining_tests() -> void:
 	_run("can_use_tool true only for pickaxe", func():
 		var f = _new_field()
 		var t = f.tiles[0][0]
-		var pickaxe_ok = t.can_use_tool("pickaxe")
+		var pickaxe_ok = t.can_use_tool("pickaxe_stone")
 		var shovel_ok = t.can_use_tool("shovel")
 		var sickle_ok = t.can_use_tool("sickle")
 		f.queue_free()
@@ -408,7 +408,7 @@ func _run_mining_tests() -> void:
 		var f = _new_field()
 		var t = f.tiles[0][0]
 		for _i in range(100):
-			t.use_tool("pickaxe")
+			t.use_tool("pickaxe_stone")
 		var count = DropSystem.active_drop_count()
 		for d in get_tree().get_nodes_in_group("drop"): d.queue_free()
 		f.queue_free()
@@ -424,7 +424,7 @@ func _run_mining_tests() -> void:
 		var t = f.tiles[0][0]
 		var total := 1000
 		for _i in range(total):
-			t.use_tool("pickaxe")
+			t.use_tool("pickaxe_stone")
 		var counts := {"rock": 0, "iron_ore": 0, "copper_ore": 0}
 		for d in get_tree().get_nodes_in_group("drop"):
 			if d.item_def != null:
@@ -445,7 +445,7 @@ func _run_mining_tests() -> void:
 	_run("drop's owner_id matches owner passed to use_tool", func():
 		var f = _new_field()
 		var t = f.tiles[0][0]
-		t.use_tool("pickaxe", 42)
+		t.use_tool("pickaxe_stone", 42)
 		var drops = get_tree().get_nodes_in_group("drop")
 		var owner_id: int = drops[0].owner_id if drops.size() > 0 else -1
 		for d in drops: d.queue_free()
@@ -602,7 +602,7 @@ func _run_drop_tests() -> void:
 		# Integration: producer → DropSystem → Drop with right owner.
 		var f = _new_field()
 		var t = f.tiles[0][0]
-		t.use_tool("pickaxe", 5)
+		t.use_tool("pickaxe_stone", 5)
 		var drops = get_tree().get_nodes_in_group("drop")
 		var owner_id: int = drops[0].owner_id if drops.size() > 0 else -1
 		for d in drops: d.queue_free()
@@ -860,11 +860,12 @@ func _run_energy_tests() -> void:
 
 	_run("cost_for returns Tuning values per tool", func():
 		var checks := {
-			"shovel":  Tuning.energy_cost_shovel,
-			"seed":    Tuning.energy_cost_seed,
-			"water":   Tuning.energy_cost_water,
-			"sickle":  Tuning.energy_cost_sickle,
-			"pickaxe": Tuning.energy_cost_pickaxe,
+			"shovel":        Tuning.energy_cost_shovel,
+			"seed":          Tuning.energy_cost_seed,
+			"water":         Tuning.energy_cost_water,
+			"sickle":        Tuning.energy_cost_sickle,
+			"pickaxe_stone": Tuning.energy_cost_pickaxe,
+			"pickaxe_iron":  Tuning.energy_cost_pickaxe,
 		}
 		for tool_id in checks:
 			var got: int = Stats.cost_for(tool_id)
@@ -904,7 +905,7 @@ func _run_energy_tests() -> void:
 		Stats.energy = 0
 		var f = _new_field()
 		var t = f.tiles[0][0]
-		var ok = t.use_tool("pickaxe", 0)
+		var ok = t.use_tool("pickaxe_stone", 0)
 		var drops: int = get_tree().get_nodes_in_group("drop").size()
 		f.queue_free()
 		if ok: return "pickaxe should fail at 0 energy"
@@ -928,7 +929,7 @@ func _run_energy_tests() -> void:
 		Stats.energy = 100
 		var f = _new_field()
 		var t = f.tiles[0][0]
-		t.use_tool("pickaxe", 0)
+		t.use_tool("pickaxe_stone", 0)
 		var post := Stats.energy
 		f.queue_free()
 		var expected := 100 - Tuning.energy_cost_pickaxe

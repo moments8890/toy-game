@@ -17,24 +17,35 @@ const STRIKE_AT := 0.5
 
 enum Dir { DOWN, LEFT, RIGHT, UP }
 
+# TOOLS holds slot families for hotkey mapping (1-5). The pickaxe slot is
+# tier-aware: pressing 5 selects whichever pickaxe tier is currently equipped
+# (`current_pickaxe_tier`), so `current_tool` ends up holding the
+# tier-specific id ("pickaxe_stone" or "pickaxe_iron"). Per FORGE_DESIGN §2
+# Step 1 + §2.5 (tool-agnostic forge code keyed by tool_id strings).
 const TOOLS := ["shovel", "seed", "water", "sickle", "pickaxe"]
 const TOOL_KEYS := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]
 
 # Per-tool sprite. Sprite2D is bottom-center anchored (centered=false +
 # offset Y=-28) so rotation pivots around the player's grip point.
 # Swap in real art by replacing these PNGs (the hoe PNG is the current
-# graybox stand-in for the shovel).
+# graybox stand-in for the shovel; both pickaxe tiers share the graybox
+# pickaxe sprite until iron-pickaxe art lands).
 const TOOL_TEXTURES := {
-	"shovel":  preload("res://assets/tools_graybox/tool_hoe.png"),
-	"seed":    preload("res://assets/tools_graybox/tool_seed.png"),
-	"water":   preload("res://assets/tools_graybox/tool_water.png"),
-	"sickle":  preload("res://assets/tools_graybox/tool_sickle.png"),
-	"pickaxe": preload("res://assets/tools_graybox/tool_pickaxe.png"),
+	"shovel":        preload("res://assets/tools_graybox/tool_hoe.png"),
+	"seed":          preload("res://assets/tools_graybox/tool_seed.png"),
+	"water":         preload("res://assets/tools_graybox/tool_water.png"),
+	"sickle":        preload("res://assets/tools_graybox/tool_sickle.png"),
+	"pickaxe_stone": preload("res://assets/tools_graybox/tool_pickaxe.png"),
+	"pickaxe_iron":  preload("res://assets/tools_graybox/tool_pickaxe.png"),
 }
 
 var facing: Dir = Dir.DOWN
 var is_acting := false
 var current_tool := "shovel"
+# Equipped pickaxe tier — pressing 5 selects this. Forge crafting flips
+# this to "pickaxe_iron" when the iron recipe lands; for now stone is the
+# only tier the player owns. Per FORGE_DESIGN §2 Step 1.
+var current_pickaxe_tier: String = "pickaxe_stone"
 # Multiplayer-aware: every drop carries an owner_id; SP always uses 0.
 # When MP returns, this gets set per-player at join time.
 var player_id: int = 0
@@ -176,8 +187,13 @@ func _update_facing_marker() -> void:
 
 
 func _set_tool(tool_id: String) -> void:
-	if current_tool == tool_id: return
-	current_tool = tool_id
+	# Pickaxe slot is tier-aware: pressing 5 (TOOLS[4] = "pickaxe") resolves
+	# to whatever pickaxe tier is currently equipped. Other tools map 1:1.
+	var resolved := tool_id
+	if tool_id == "pickaxe":
+		resolved = current_pickaxe_tier
+	if current_tool == resolved: return
+	current_tool = resolved
 	_apply_tool_texture()
 	tool_changed.emit(current_tool)
 
@@ -230,7 +246,9 @@ func _apply_tool_to_target(target_world_pos: Variant) -> void:
 	else:
 		pos = global_position + _facing_offset() * TILE_SIZE
 
-	if current_tool == "pickaxe":
+	# Tier-aware pickaxe dispatch: any "pickaxe_*" id targets mining tiles.
+	# Tool family is encoded in the id prefix per FORGE_DESIGN §2.5.
+	if current_tool.begins_with("pickaxe"):
 		_apply_to_mining_tile(pos)
 	else:
 		_apply_to_farm_tile(pos)

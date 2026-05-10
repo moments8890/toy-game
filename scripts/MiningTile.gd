@@ -60,8 +60,11 @@ func _draw_dust(c: CanvasItem) -> void:
 
 # Pure query: would this tool do anything on this tile right now?
 # Used by the reticle to highlight only actionable cells.
+# Tier-agnostic — any pickaxe tier ("pickaxe_stone", "pickaxe_iron", future
+# "pickaxe_copper" etc.) is accepted. Tier-aware drop-curve dispatch
+# lives in MiningField.roll_drop() (FORGE_DESIGN §6 Q1, MINING_DESIGN §5).
 func can_use_tool(tool_id: String) -> bool:
-	return tool_id == "pickaxe"
+	return tool_id.begins_with("pickaxe")
 
 
 # Pickaxe swing: roll a drop from the parent field's table and spawn a

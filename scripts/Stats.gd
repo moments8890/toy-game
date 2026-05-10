@@ -51,13 +51,18 @@ func gain(amount: int) -> void:
 # future tile types share one source of truth instead of duplicating the
 # tool→cost match. Unknown tools default to 0 (free, callers should be
 # explicit about gating those separately).
+#
+# Pickaxe tiers (FORGE_DESIGN §2 Step 1) currently cost the same; if a
+# future tier (iron, copper) wants its own balance number, add an entry
+# in Tuning + a case here.
 func cost_for(tool_id: String) -> int:
 	match tool_id:
-		"shovel":  return Tuning.energy_cost_shovel
-		"seed":    return Tuning.energy_cost_seed
-		"water":   return Tuning.energy_cost_water
-		"sickle":  return Tuning.energy_cost_sickle
-		"pickaxe": return Tuning.energy_cost_pickaxe
+		"shovel":        return Tuning.energy_cost_shovel
+		"seed":          return Tuning.energy_cost_seed
+		"water":         return Tuning.energy_cost_water
+		"sickle":        return Tuning.energy_cost_sickle
+		"pickaxe_stone": return Tuning.energy_cost_pickaxe
+		"pickaxe_iron":  return Tuning.energy_cost_pickaxe
 	return 0
 
 
