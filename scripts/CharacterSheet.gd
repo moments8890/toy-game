@@ -90,11 +90,14 @@ func _on_scrim_input(event: InputEvent) -> void:
 		visible = false
 
 
-# Esc closes the sheet when it's visible. Built-in action `ui_cancel` covers
-# Esc; consume the event so it doesn't propagate (e.g. to a future pause menu).
+# C toggles the sheet (open or close); Esc only closes when it's visible.
+# Built-in action `ui_cancel` covers Esc. Consume both so they don't
+# propagate (e.g. to a future pause menu).
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible:
+	if event.is_action_pressed("toggle_character_sheet"):
+		toggle()
+		accept_event()
 		return
-	if event.is_action_pressed("ui_cancel"):
+	if visible and event.is_action_pressed("ui_cancel"):
 		visible = false
 		accept_event()

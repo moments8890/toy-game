@@ -1178,3 +1178,32 @@ func _run_character_sheet_tests() -> void:
 		if post != false: return "expected sheet closed after scrim click, still visible"
 		return ""
 	)
+
+	_run("toggle_character_sheet input action exists with KEY_C", func():
+		if not InputMap.has_action("toggle_character_sheet"):
+			return "InputMap missing 'toggle_character_sheet' action"
+		var events := InputMap.action_get_events("toggle_character_sheet")
+		if events.is_empty():
+			return "action has no events bound"
+		var key_event: InputEventKey = events[0] as InputEventKey
+		if key_event == null:
+			return "first event is not InputEventKey"
+		if key_event.physical_keycode != KEY_C:
+			return "expected physical_keycode KEY_C, got %d" % key_event.physical_keycode
+		return ""
+	)
+
+	_run("CharacterSheet toggles when toggle_character_sheet action fires", func():
+		var sheet = CharacterSheetScene.instantiate()
+		add_child(sheet)
+		var pre: bool = sheet.visible
+		var event := InputEventAction.new()
+		event.action = "toggle_character_sheet"
+		event.pressed = true
+		sheet._unhandled_input(event)
+		var post: bool = sheet.visible
+		sheet.queue_free()
+		if pre != false: return "expected sheet hidden before action, was visible"
+		if post != true: return "expected sheet visible after action, still hidden"
+		return ""
+	)
