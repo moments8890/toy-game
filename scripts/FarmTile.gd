@@ -47,15 +47,12 @@ const STATE_TINT := {
 	State.READY:   Color(1.1, 1.05, 0.6),
 }
 
-# Timing constants (closed-loop spec §2).
-# IMPORTANT: GROWING_TOTAL_TIME must exceed (WET_DURATION - WATERED_TO_GROWING)
-# for the dry-pause mechanic to actually trigger during a normal grow. Otherwise
-# growth completes while the tile is still wet from the initial watering and
-# re-watering never matters.
-const DECAY_TIME := 60.0           # HOLE → EMPTY (hole fills back in)
-const WET_DURATION := 5.0          # how long a tile stays wet after watering/rain
-const WATERED_TO_GROWING := 1.5    # WATERED → GROWING transition delay
-const GROWING_TOTAL_TIME := 6.0    # total wet-time growth needs (must exceed WET_DURATION)
+# Timing values (closed-loop spec §2) — read from Tuning autoload so tests
+# and config/tuning.json can override without touching this script.
+# IMPORTANT invariant: farm_growth_total must exceed (farm_wet_duration -
+# farm_sprout_delay) for the dry-pause mechanic to trigger during a normal
+# grow. If overridden poorly via JSON, growth completes while the tile is
+# still wet from initial watering and re-watering never matters.
 
 var state: State = State.EMPTY
 var grid_x := 0
@@ -110,10 +107,10 @@ func _draw_hole(c: CanvasItem) -> void:
 
 
 func _process(delta: float) -> void:
-	# Step 1 — HOLE fills back in after DECAY_TIME if nothing planted.
+	# Step 1 — HOLE fills back in after Tuning.farm_hole_decay if nothing planted.
 	if state == State.HOLE:
 		decay_timer += delta
-		if decay_timer >= DECAY_TIME:
+		if decay_timer >= Tuning.farm_hole_decay:
 			_set_state(State.EMPTY)
 			return
 
@@ -121,7 +118,7 @@ func _process(delta: float) -> void:
 	elif state == State.WATERED:
 		watered_timer += delta
 		wetness_timer = max(wetness_timer - delta, 0.0)
-		if watered_timer >= WATERED_TO_GROWING:
+		if watered_timer >= Tuning.farm_sprout_delay:
 			_set_state(State.GROWING)
 			return
 
@@ -129,7 +126,7 @@ func _process(delta: float) -> void:
 	elif state == State.GROWING:
 		wetness_timer = max(wetness_timer - delta, 0.0)
 		if wetness_timer > 0.0:
-			growth_progress = min(growth_progress + delta / GROWING_TOTAL_TIME, 1.0)
+			growth_progress = min(growth_progress + delta / Tuning.farm_growth_total, 1.0)
 			if growth_progress >= 1.0:
 				_set_state(State.READY)
 				return
@@ -149,7 +146,7 @@ func _set_state(new_state: State) -> void:
 			decay_timer = 0.0
 		State.WATERED:
 			watered_timer = 0.0
-			wetness_timer = WET_DURATION
+			wetness_timer = Tuning.farm_wet_duration
 		State.GROWING:
 			pass  # wetness carries over from WATERED
 		State.EMPTY:
@@ -247,7 +244,7 @@ func use_tool(tool_id: String, owner_id: int = 0) -> bool:
 			# Re-watering a GROWING tile refreshes wetness without
 			# changing state (resumes paused growth).
 			if state == State.GROWING:
-				wetness_timer = WET_DURATION
+				wetness_timer = Tuning.farm_wet_duration
 				_refresh_visual()
 				return true
 		"sickle":
@@ -265,5 +262,5 @@ func apply_rain() -> void:
 	if state == State.SEEDED:
 		_set_state(State.WATERED)
 	elif state == State.WATERED or state == State.GROWING:
-		wetness_timer = WET_DURATION
+		wetness_timer = Tuning.farm_wet_duration
 		_refresh_visual()

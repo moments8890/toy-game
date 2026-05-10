@@ -1,25 +1,25 @@
 extends Node
 
 # Weather (rain only for now). FARMING_DESIGN.md §2 Step 3.
-# - Every RAIN_PERIOD seconds, fires a RAIN_DURATION-second rain event.
+# - Every Tuning.weather_rain_period seconds, fires a rain event of
+#   length Tuning.weather_rain_duration. Both knobs live in Tuning.gd
+#   so config/tuning.json + tests can override without code change.
 # - Emits rain_started / rain_ended signals.
 # - Calls farm.apply_rain_to_all() at start to auto-water SEEDED tiles
 #   and refresh wetness on WATERED/GROWING tiles.
 # - The Main scene listens for signals to drive a screen-tint overlay.
 
-const RAIN_PERIOD := 90.0       # time between rain events (seconds)
-const RAIN_DURATION := 20.0     # how long each rain lasts (seconds)
-
 signal rain_started
 signal rain_ended
 
-var _time_to_next := RAIN_PERIOD
+var _time_to_next := 90.0       # initialized in _ready from Tuning
 var _rain_remaining := 0.0
 var raining := false
 
 
 func _ready() -> void:
 	add_to_group("weather")
+	_time_to_next = Tuning.weather_rain_period
 
 
 func _process(delta: float) -> void:
@@ -35,17 +35,17 @@ func _process(delta: float) -> void:
 
 func _start_rain() -> void:
 	raining = true
-	_rain_remaining = RAIN_DURATION
+	_rain_remaining = Tuning.weather_rain_duration
 	_apply_to_farm()
 	rain_started.emit()
-	print("[weather] rain started (%ds)" % int(RAIN_DURATION))
+	Log.system("Rain started (%ds)" % int(Tuning.weather_rain_duration))
 
 
 func _end_rain() -> void:
 	raining = false
-	_time_to_next = RAIN_PERIOD
+	_time_to_next = Tuning.weather_rain_period
 	rain_ended.emit()
-	print("[weather] rain ended")
+	Log.system("Rain ended")
 
 
 func _apply_to_farm() -> void:
@@ -65,7 +65,7 @@ func _apply_to_farm() -> void:
 func rain_intensity() -> float:
 	if not raining: return 0.0
 	# Fade in/out over the first/last 1.5s for a softer transition
-	var elapsed := RAIN_DURATION - _rain_remaining
+	var elapsed := Tuning.weather_rain_duration - _rain_remaining
 	var fade_in_t = clamp(elapsed / 1.5, 0.0, 1.0)
 	var fade_out_t = clamp(_rain_remaining / 1.5, 0.0, 1.0)
 	return min(fade_in_t, fade_out_t)

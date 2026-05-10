@@ -16,14 +16,15 @@ class_name Drop extends Node2D
 # to succeed. v1 SP always uses 0 — but the field is wired so MP
 # retrofit is just setting it correctly per-producer.
 
-const PICKUP_LIFETIME := 60.0
+# Visual constants (kept here — not balance-tuned, just animation polish).
 const SPAWN_ARC_DURATION := 0.35
 const SPAWN_ARC_HEIGHT := 14.0
 const HOVER_AMPLITUDE := 2.0
 const HOVER_PERIOD := 1.5
-const BLINK_LAST_SECONDS := 10.0
 const BLINK_HZ := 3.0
 const PICKUP_RADIUS := 12.0
+# Lifetime + blink window read from Tuning so tests + JSON can override
+# without touching code: Tuning.drop_pickup_lifetime / .drop_blink_last_seconds.
 
 var item_def: ItemDef
 var owner_id: int = 0
@@ -55,9 +56,11 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	var elapsed_ms := Time.get_ticks_msec() - spawn_time_ms
 	var elapsed := elapsed_ms / 1000.0
+	var lifetime: float = Tuning.drop_pickup_lifetime
+	var blink_window: float = Tuning.drop_blink_last_seconds
 
 	# Free at lifetime end (pickup window closed → haul lost).
-	if elapsed >= PICKUP_LIFETIME:
+	if elapsed >= lifetime:
 		queue_free()
 		return
 
@@ -68,9 +71,9 @@ func _process(_delta: float) -> void:
 		var phase := hover_t * TAU / HOVER_PERIOD
 		sprite.position.y = sin(phase) * HOVER_AMPLITUDE - HOVER_AMPLITUDE
 
-	# Expiry blink — alpha pulses in the last BLINK_LAST_SECONDS.
-	var remaining := PICKUP_LIFETIME - elapsed
-	if remaining < BLINK_LAST_SECONDS:
+	# Expiry blink — alpha pulses in the last blink_window seconds.
+	var remaining := lifetime - elapsed
+	if remaining < blink_window:
 		var pulse := 0.5 + 0.5 * cos(elapsed * TAU * BLINK_HZ)
 		sprite.modulate.a = lerp(0.3, 1.0, pulse)
 	else:

@@ -148,7 +148,7 @@ func _run_state_machine_tests() -> void:
 		t.queue_free()
 		if not ok: return "water returned false"
 		if actual != FarmTileGd.State.WATERED: return "expected WATERED, got %d" % actual
-		if wetness != t.WET_DURATION: return "expected wetness=%f, got %f" % [t.WET_DURATION, wetness]
+		if wetness != Tuning.farm_wet_duration: return "expected wetness=%f, got %f" % [Tuning.farm_wet_duration, wetness]
 		return ""
 	)
 
@@ -188,7 +188,7 @@ func _run_time_progression_tests() -> void:
 	_run("WATERED progresses to GROWING after WATERED_TO_GROWING seconds", func():
 		var t = _new_tile()
 		t.use_tool("shovel"); t.use_tool("seed"); t.use_tool("water")
-		_advance(t, t.WATERED_TO_GROWING + 0.1)
+		_advance(t, Tuning.farm_sprout_delay + 0.1)
 		var actual = t.state
 		t.queue_free()
 		if actual != FarmTileGd.State.GROWING: return "expected GROWING, got %d" % actual
@@ -200,9 +200,9 @@ func _run_time_progression_tests() -> void:
 		t.use_tool("shovel"); t.use_tool("seed"); t.use_tool("water")
 		# Sprout the seed, then advance in small chunks, re-watering whenever
 		# the tile dries. Verifies the player-attentive path to READY.
-		_advance(t, t.WATERED_TO_GROWING + 0.1)
+		_advance(t, Tuning.farm_sprout_delay + 0.1)
 		var elapsed := 0.0
-		var max_time = t.GROWING_TOTAL_TIME * 3.0  # generous timeout for re-water cycles
+		var max_time = Tuning.farm_growth_total * 3.0  # generous timeout for re-water cycles
 		while t.state == FarmTileGd.State.GROWING and elapsed < max_time:
 			if not t.is_wet():
 				t.use_tool("water")
@@ -217,10 +217,10 @@ func _run_time_progression_tests() -> void:
 	_run("GROWING growth pauses when wetness depletes", func():
 		var t = _new_tile()
 		t.use_tool("shovel"); t.use_tool("seed"); t.use_tool("water")
-		_advance(t, t.WATERED_TO_GROWING + 0.1)  # → GROWING
+		_advance(t, Tuning.farm_sprout_delay + 0.1)  # → GROWING
 		# Drain wetness completely; growth should freeze at whatever progress
 		# was reached during the wet window.
-		_advance(t, t.WET_DURATION + 1.0)
+		_advance(t, Tuning.farm_wet_duration + 1.0)
 		var progress_after_dry = t.growth_progress
 		# Simulate a long dry period
 		_advance(t, 5.0)
@@ -235,8 +235,8 @@ func _run_time_progression_tests() -> void:
 	_run("GROWING resumes growth when re-watered after drying", func():
 		var t = _new_tile()
 		t.use_tool("shovel"); t.use_tool("seed"); t.use_tool("water")
-		_advance(t, t.WATERED_TO_GROWING + 0.1)
-		_advance(t, t.WET_DURATION + 1.0)  # dry out
+		_advance(t, Tuning.farm_sprout_delay + 0.1)
+		_advance(t, Tuning.farm_wet_duration + 1.0)  # dry out
 		var progress_when_dry = t.growth_progress
 		t.use_tool("water")  # re-water — should reset wetness
 		_advance(t, 1.0)  # 1 second of growth
@@ -250,7 +250,7 @@ func _run_time_progression_tests() -> void:
 	_run("HOLE decays to EMPTY after DECAY_TIME seconds", func():
 		var t = _new_tile()
 		t.use_tool("shovel")
-		_advance(t, t.DECAY_TIME + 0.5, 1.0)
+		_advance(t, Tuning.farm_hole_decay + 0.5, 1.0)
 		var actual = t.state
 		t.queue_free()
 		if actual != FarmTileGd.State.EMPTY: return "expected EMPTY after decay, got %d" % actual
@@ -260,7 +260,7 @@ func _run_time_progression_tests() -> void:
 	_run("HOLE does NOT decay before DECAY_TIME", func():
 		var t = _new_tile()
 		t.use_tool("shovel")
-		_advance(t, t.DECAY_TIME - 5.0, 1.0)
+		_advance(t, Tuning.farm_hole_decay - 5.0, 1.0)
 		var actual = t.state
 		t.queue_free()
 		if actual != FarmTileGd.State.HOLE: return "tile decayed too early, state=%d" % actual
@@ -282,7 +282,7 @@ func _run_rain_tests() -> void:
 		var wet = t.wetness_timer
 		t.queue_free()
 		if actual != FarmTileGd.State.WATERED: return "expected WATERED, got %d" % actual
-		if wet != t.WET_DURATION: return "wetness should be %f, got %f" % [t.WET_DURATION, wet]
+		if wet != Tuning.farm_wet_duration: return "wetness should be %f, got %f" % [Tuning.farm_wet_duration, wet]
 		return ""
 	)
 
@@ -304,15 +304,15 @@ func _run_rain_tests() -> void:
 		var after = t.wetness_timer
 		t.queue_free()
 		if after <= before: return "rain did not refresh wetness: %f → %f" % [before, after]
-		if after != t.WET_DURATION: return "rain should set wetness to WET_DURATION, got %f" % after
+		if after != Tuning.farm_wet_duration: return "rain should set wetness to WET_DURATION, got %f" % after
 		return ""
 	)
 
 	_run("apply_rain on GROWING dry tile resumes growth on next process tick", func():
 		var t = _new_tile()
 		t.use_tool("shovel"); t.use_tool("seed"); t.use_tool("water")
-		_advance(t, t.WATERED_TO_GROWING + 0.1)
-		_advance(t, t.WET_DURATION + 1.0)  # dry out during growing
+		_advance(t, Tuning.farm_sprout_delay + 0.1)
+		_advance(t, Tuning.farm_wet_duration + 1.0)  # dry out during growing
 		var dry_progress = t.growth_progress
 		t.apply_rain()
 		_advance(t, 1.0)
@@ -548,13 +548,29 @@ func _run_drop_tests() -> void:
 		return ""
 	)
 
-	_run("Drop PICKUP_LIFETIME constant is 60 seconds", func():
-		# Sanity-check the constant matches DROP_SYSTEM.md §2 spec. The
-		# actual time-elapsed expiry is not unit-tested (would require
-		# either waiting 60s or mocking Time); the visual demo + manual
-		# play cover the live behavior.
-		if DropGd.PICKUP_LIFETIME != 60.0:
-			return "expected PICKUP_LIFETIME=60.0, got %f" % DropGd.PICKUP_LIFETIME
+	_run("Tuning.drop_pickup_lifetime default is 60 seconds", func():
+		# Defaults match DROP_SYSTEM.md §2 spec. Tests that need shorter
+		# lifetimes assign Tuning.drop_pickup_lifetime directly (see
+		# the expiry test below); designers/playtesters override via
+		# config/tuning.json.
+		if Tuning.drop_pickup_lifetime != 60.0:
+			return "expected default 60.0, got %f" % Tuning.drop_pickup_lifetime
+		return ""
+	)
+
+	_run("Drop expires (queue_frees) after Tuning.drop_pickup_lifetime via _process", func():
+		# Override lifetime to a tiny value, simulate a single _process
+		# tick well past it, verify drop is queued for deletion.
+		# Restore original value at end so other tests aren't affected.
+		var snap = Tuning.snapshot()
+		Tuning.drop_pickup_lifetime = 0.05
+		var d: Drop = DropSystem.spawn("rock", Vector2(0, 0), 0)
+		# Backdate spawn time so the next _process sees elapsed >= lifetime.
+		d.spawn_time_ms -= 200
+		d._process(0.0)
+		var queued: bool = d.is_queued_for_deletion()
+		Tuning.restore(snap)
+		if not queued: return "drop did not queue_free at expiry"
 		return ""
 	)
 

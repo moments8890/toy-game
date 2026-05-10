@@ -1,0 +1,14 @@
+{
+  "_doc": "Optional balance/timing override. Copy to config/tuning.json and edit. Missing keys keep their defaults from scripts/Tuning.gd. See FARMING_DESIGN.md / MINING_DESIGN.md / DROP_SYSTEM.md for what each value controls.",
+
+  "drop_pickup_lifetime": 60.0,
+  "drop_blink_last_seconds": 10.0,
+
+  "farm_hole_decay": 60.0,
+  "farm_wet_duration": 5.0,
+  "farm_sprout_delay": 1.5,
+  "farm_growth_total": 6.0,
+
+  "weather_rain_period": 90.0,
+  "weather_rain_duration": 20.0
+}

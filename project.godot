@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 Log="*res://scripts/Log.gd"
+Tuning="*res://scripts/Tuning.gd"
 ItemRegistry="*res://scripts/ItemRegistry.gd"
 DropSystem="*res://scripts/DropSystem.gd"
 
