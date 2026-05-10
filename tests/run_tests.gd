@@ -1228,3 +1228,22 @@ func _run_character_sheet_tests() -> void:
 		if post != true: return "_on_action('char') should open sheet, still hidden"
 		return ""
 	)
+
+	_run("CharacterSheet Esc (ui_cancel) closes when visible, no-ops when hidden", func():
+		var sheet = CharacterSheetScene.instantiate()
+		add_child(sheet)
+		var event := InputEventAction.new()
+		event.action = "ui_cancel"
+		event.pressed = true
+		# Hidden — Esc should NOT open the sheet (it only closes when visible).
+		sheet._unhandled_input(event)
+		var hidden_after_esc: bool = sheet.visible
+		# Open the sheet, then Esc should close it.
+		sheet.toggle()
+		sheet._unhandled_input(event)
+		var visible_after_esc: bool = sheet.visible
+		sheet.queue_free()
+		if hidden_after_esc != false: return "Esc opened a hidden sheet (should no-op)"
+		if visible_after_esc != false: return "Esc didn't close a visible sheet"
+		return ""
+	)

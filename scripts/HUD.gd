@@ -115,12 +115,12 @@ func _on_avatar_input(event: InputEvent) -> void:
 		_on_action("char")
 
 
-func _on_action(name: String) -> void:
-	match name:
+func _on_action(action: String) -> void:
+	match action:
 		"char":
 			$CharacterSheet.toggle()
 		_:
-			Log.debug("Action: %s (no panel yet)" % name)
+			Log.debug("Action: %s (no panel yet)" % action)
 
 
 func _on_held_action(action: String) -> void:
