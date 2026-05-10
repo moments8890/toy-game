@@ -5,13 +5,13 @@ extends Node
 # Player through scripted scenarios.
 #
 # What you get:
-#   - world, player, farm, quarry references after _ready awaits a frame
+#   - world, player, farm, mining_field references after _ready awaits a frame
 #   - _set_status / _set_step text routing (HUD + stdout)
 #   - _walk_to(target_world_pos) — synthesizes Input.action_press
 #   - _wait(seconds) — sugar for create_timer().timeout
 #   - _tile_world_pos(tx, ty) — farm grid → world pos
-#   - _use_tool_on_tile(tool, tx, ty) — walk + tool-select + swing
-#   - _pickaxe_rock(rock) — walk + tool-select + swing at rock pos
+#   - _use_tool_on_tile(tool, tx, ty) — walk + tool-select + swing on farm tile
+#   - _pickaxe_at(world_pos) — walk + select pickaxe + swing at world pos
 #
 # Everything routed through the production code paths — no test-only
 # bypasses, no fake events. The player you watch IS the player you ship.
@@ -24,7 +24,7 @@ const ARRIVAL_THRESHOLD := 6.0
 var world: Node
 var player: CharacterBody2D
 var farm: Node2D
-var quarry: Node2D
+var mining_field: Node2D
 var step_n := 0
 
 @onready var status_label: Label = $StatusLayer/Panel/StatusLabel
@@ -38,7 +38,7 @@ func _ready() -> void:
 
 	player = world.get_node("Player")
 	farm = world.get_node("Farm")
-	quarry = world.get_node_or_null("Quarry")
+	mining_field = world.get_node_or_null("MiningField")
 	if player == null or farm == null:
 		_set_status("ERROR: Player/Farm not found in Main.tscn")
 		return
@@ -120,12 +120,12 @@ func _use_tool_on_tile(tool_name: String, tile_x: int, tile_y: int) -> void:
 	await _wait(0.45)
 
 
-# Drive a pickaxe swing at a real OreRock. Walks the player adjacent
-# (one tile above the rock), selects pickaxe, swings at the rock's
-# world position. Mirrors _use_tool_on_tile but for rocks.
-func _pickaxe_rock(rock: Node) -> void:
-	var target: Vector2 = rock.global_position
-	var stand_pos := target - Vector2(0, TILE_SIZE)
+# Drive a pickaxe swing at any world position (used for mining tiles).
+# Walks the player adjacent (one tile above the target), selects pickaxe,
+# swings at the world position. Mirrors _use_tool_on_tile but works for
+# any node — caller passes the target world pos directly.
+func _pickaxe_at(target_world_pos: Vector2) -> void:
+	var stand_pos := target_world_pos - Vector2(0, TILE_SIZE)
 	await _walk_to(stand_pos)
 	await _wait(0.15)
 
@@ -134,5 +134,21 @@ func _pickaxe_rock(rock: Node) -> void:
 	else:
 		player.current_tool = "pickaxe"
 
-	player._swing_tool(target)
+	player._swing_tool(target_world_pos)
 	await _wait(0.45)
+
+
+# Walk through a small region and let walk-over auto-pickup do its work.
+# Useful for "sweep up the drops" demo beats — caller specifies the
+# rectangle (in world coords) and the helper traces a serpentine path.
+func _sweep_pickup(top_left: Vector2, bottom_right: Vector2) -> void:
+	var step := 24.0
+	var y := top_left.y
+	var going_right := true
+	while y < bottom_right.y:
+		var path_end := Vector2(bottom_right.x if going_right else top_left.x, y)
+		await _walk_to(path_end, 4.0)
+		y += step
+		going_right = not going_right
+	# Final pass to make sure trailing drops are picked up
+	await _walk_to(top_left, 3.0)

@@ -35,10 +35,14 @@ const TOOL_TEXTURES := {
 var facing: Dir = Dir.DOWN
 var is_acting := false
 var current_tool := "shovel"
-var harvested := 0
-# Ore inventory — populated by mining tile drops. Per MINING_DESIGN.md §2,
-# v1 spike has one mixed vein dropping rock/iron/copper at 70/20/10.
-var ore := {"rock": 0, "iron": 0, "copper": 0}
+# Multiplayer-aware: every drop carries an owner_id; SP always uses 0.
+# When MP returns, this gets set per-player at join time.
+var player_id: int = 0
+# Unified inventory bag — every item type credited via Drop.pickup() lands
+# here. Per DROP_SYSTEM.md §2: keys are item ids ("rock", "iron", "copper",
+# "crop", future "wood" etc.); values are stack counts. Replaces the old
+# per-system `ore` dict + `harvested` int.
+var inventory: Dictionary = {}
 # World position of the active swing's target. Set when _swing_tool starts,
 # read by Main.gd's reticle so the highlight tracks the exact cell the
 # strike will hit (whether faced or clicked). Only meaningful while
@@ -46,19 +50,31 @@ var ore := {"rock": 0, "iron": 0, "copper": 0}
 var action_target_pos: Vector2 = Vector2.ZERO
 
 signal tool_changed(tool_id: String)
-signal harvest_changed(count: int)
-# Fired when any ore counter increments. ore_id is "rock"/"iron"/"copper".
-signal ore_changed(ore_id: String, count: int)
+# Fired on every inventory mutation (pickup credit). HUD listens once
+# and routes per item id to the right label.
+signal inventory_changed(item_id: String, count: int)
 
 
 func _ready() -> void:
 	add_to_group("player")
 	_apply_tool_texture()
 	tool_changed.emit(current_tool)
-	harvest_changed.emit(harvested)
-	for ore_id in ore.keys():
-		ore_changed.emit(ore_id, ore[ore_id])
+	# Pre-emit zero counts for the items the HUD displays so the labels
+	# render correct on first frame instead of empty.
+	for item_id in ["rock", "iron", "copper", "crop"]:
+		inventory[item_id] = 0
+		inventory_changed.emit(item_id, 0)
 	_update_facing_marker()
+
+
+# Add to the unified inventory and broadcast the change. Drop.pickup()
+# routes here. Producers do NOT call this directly anymore — they
+# `DropSystem.spawn(item_id, world_pos, player_id)` and let pickup
+# do the credit on the player's terms.
+func add_to_inventory(item_id: String, quantity: int = 1) -> void:
+	inventory[item_id] = inventory.get(item_id, 0) + quantity
+	inventory_changed.emit(item_id, inventory[item_id])
+	Log.system("+%d %s (%d)" % [quantity, item_id, inventory[item_id]])
 
 
 func _physics_process(_delta: float) -> void:
@@ -187,15 +203,14 @@ func _apply_tool_to_target(target_world_pos: Variant) -> void:
 		_apply_to_farm_tile(pos)
 
 
+# Producers (MiningTile, FarmTile) own their drop spawning. Player just
+# triggers the action; credit happens later when Drop.pickup() lands.
 func _apply_to_mining_tile(world_pos: Vector2) -> void:
 	var field := get_tree().get_first_node_in_group("mining_field")
 	if field == null: return
 	var tile = field.tile_at(world_pos)
 	if tile == null: return
-	var drop: String = tile.use_tool(current_tool)
-	if drop == "": return
-	ore[drop] = ore.get(drop, 0) + 1
-	ore_changed.emit(drop, ore[drop])
+	tile.use_tool(current_tool, player_id)
 
 
 func _apply_to_farm_tile(world_pos: Vector2) -> void:
@@ -203,7 +218,4 @@ func _apply_to_farm_tile(world_pos: Vector2) -> void:
 	if farm == null: return
 	var tile = farm.tile_at(world_pos)
 	if tile == null: return
-	if tile.use_tool(current_tool):
-		if current_tool == "sickle":
-			harvested += 1
-			harvest_changed.emit(harvested)
+	tile.use_tool(current_tool, player_id)

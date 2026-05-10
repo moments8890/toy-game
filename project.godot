@@ -16,11 +16,16 @@ run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 config/icon="res://icon.svg"
 
+[autoload]
+
+Log="*res://scripts/Log.gd"
+ItemRegistry="*res://scripts/ItemRegistry.gd"
+DropSystem="*res://scripts/DropSystem.gd"
+
 [display]
 
 window/size/viewport_width=1600
 window/size/viewport_height=896
-window/size/initial_position_type=1
 window/stretch/mode="canvas_items"
 
 [input]

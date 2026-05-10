@@ -36,9 +36,13 @@ func _run_demo() -> void:
 			await _use_tool_on_tile("water", 3, 3)
 		await _wait(0.3)
 
-	_set_step("harvest with sickle — ready crop → empty + 1 crop in HUD")
+	_set_step("harvest with sickle — crop drop spawns at tile, then walk over to pick up")
 	await _wait(0.6)
 	await _use_tool_on_tile("sickle", 3, 3)
+	# Drop is on the tile; player is one tile up. Walk down to collect.
+	await _wait(0.3)
+	await _walk_to(_tile_world_pos(3, 3))
+	await _wait(0.5)
 
 	# Scenario 2: HOLE decay
 	_set_status("Scenario 2: HOLE fills back in after 60s if nothing planted")
@@ -68,8 +72,11 @@ func _run_demo() -> void:
 		else:
 			await _wait(0.3)
 
-	_set_step("READY — harvest")
+	_set_step("READY — harvest, walk over to grab the crop drop")
 	await _use_tool_on_tile("sickle", 7, 3)
+	await _wait(0.3)
+	await _walk_to(_tile_world_pos(7, 3))
+	await _wait(0.5)
 
 	# Scenario 4: rain auto-waters multiple tiles
 	_set_status("Scenario 4: rain auto-waters every SEEDED tile in one go")

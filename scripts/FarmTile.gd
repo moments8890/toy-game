@@ -141,6 +141,7 @@ func is_wet() -> bool:
 
 
 func _set_state(new_state: State) -> void:
+	var prev := state
 	state = new_state
 	# Reset relevant timers on entry
 	match state:
@@ -155,6 +156,9 @@ func _set_state(new_state: State) -> void:
 			growth_progress = 0.0
 			wetness_timer = 0.0
 			decay_timer = 0.0
+	# Player-facing log lines for state transitions worth surfacing.
+	if state == State.READY and prev != State.READY:
+		Log.system("Crop ready at (%d, %d)" % [grid_x, grid_y])
 	_refresh_visual()
 
 
@@ -224,7 +228,9 @@ func can_use_tool(tool_id: String) -> bool:
 
 
 # Returns true if the tool acted on the tile.
-func use_tool(tool_id: String) -> bool:
+# `owner_id` tags the drop spawned on a successful sickle harvest so the
+# right player gets the credit when MP returns. SP always passes 0.
+func use_tool(tool_id: String, owner_id: int = 0) -> bool:
 	match tool_id:
 		"shovel":
 			if state == State.EMPTY:
@@ -246,6 +252,9 @@ func use_tool(tool_id: String) -> bool:
 				return true
 		"sickle":
 			if state == State.READY:
+				# Spawn the harvested crop as a drop entity at the tile
+				# (DROP_SYSTEM.md §2 — auto-credit retired).
+				DropSystem.spawn("crop", global_position + Vector2(TILE_SIZE * 0.5, TILE_SIZE * 0.5), owner_id)
 				_set_state(State.EMPTY)
 				return true
 	return false

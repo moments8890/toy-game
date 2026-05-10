@@ -28,6 +28,9 @@ position = Vector2(192, 96)
 [node name="MiningField" parent="." instance=ExtResource("7")]
 position = Vector2(608, 160)
 
+[node name="DropLayer" type="Node2D" parent="." groups=["drop_layer"]]
+z_index = 4
+
 [node name="Player" parent="." instance=ExtResource("2")]
 position = Vector2(384, 224)
 

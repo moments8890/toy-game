@@ -64,18 +64,20 @@ func can_use_tool(tool_id: String) -> bool:
 	return tool_id == "pickaxe"
 
 
-# Returns the drop ore-id ("rock"/"iron"/"copper") on a successful swing,
-# or "" on a no-op (wrong tool, no parent field, etc). Player reads the
-# string, increments the matching counter, fires the ore_changed signal.
-func use_tool(tool_id: String) -> String:
+# Pickaxe swing: roll a drop from the parent field's table and spawn a
+# Drop entity at this tile. Returns true on a successful swing. Drops
+# are owner-tagged with the swinging player's id so MP retrofits don't
+# need to touch this path. Per DROP_SYSTEM.md §2.
+func use_tool(tool_id: String, owner_id: int = 0) -> bool:
 	if tool_id != "pickaxe":
-		return ""
+		return false
 	var field := get_parent()
 	if field == null or not field.has_method("roll_drop"):
-		return ""
-	var drop: String = field.roll_drop()
+		return false
+	var item_id: String = field.roll_drop()
+	DropSystem.spawn(item_id, global_position + Vector2(TILE_SIZE * 0.5, TILE_SIZE * 0.5), owner_id)
 	_play_dust()
-	return drop
+	return true
 
 
 func _play_dust() -> void:

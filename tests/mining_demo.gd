@@ -1,21 +1,23 @@
 extends "res://tests/demo_base.gd"
 
 # Mining visual demo — drives the real Player through the closed-loop
-# mining scenarios (MINING_DESIGN.md §2 Steps 1-3).
+# mining scenarios (MINING_DESIGN.md §2 Steps 1-3 + DROP_SYSTEM.md).
+#
+# After the drop-system rewrite, mining no longer auto-credits; each
+# pickaxe swing spawns a Drop entity that pops + hovers + blinks +
+# fades. Player walks over (or clicks) to pick up.
 #
 # Scenarios:
-#   1. Walk to the vein and mine — watch HUD ore counters climb across drops
-#   2. Wrong-tool no-op: shovel on a mining tile yields nothing
-#   3. Sweep across the vein — different tiles in the patch all yield drops
-#   4. No depletion: swing dozens of times on the same tile, never empties
+#   1. Mine + watch drops accumulate on the ground (no movement away)
+#   2. Walk away mid-loot → drops sit and bob
+#   3. Sweep back through the patch → walk-over pickup credits inventory
+#   4. Wrong-tool no-op: shovel on a mining tile yields nothing
+#   5. Let one drop expire (no pickup) — drop blinks and vanishes
 #
 # Run via:  ./run-mining-demo.sh
 
-var mining_field: Node
-
 
 func _run_demo() -> void:
-	mining_field = world.get_node_or_null("MiningField")
 	if mining_field == null or mining_field.tiles.size() == 0:
 		_set_status("ERROR: no MiningField/tiles found in Main.tscn")
 		return
@@ -23,71 +25,68 @@ func _run_demo() -> void:
 	_set_status("=== mining demo: real player driving the game ===")
 	await _wait(0.5)
 
-	var t0 = mining_field.tiles[0][0]
-	var t_b = mining_field.tiles[1][2]
-	var t_c = mining_field.tiles[2][3]
+	# Tile A: row 1, col 1 (center-ish of the patch)
+	var t0: Node = mining_field.tiles[1][1]
+	var t_b: Node = mining_field.tiles[1][3]
+	var t_c: Node = mining_field.tiles[2][2]
 
-	# Scenario 1: walk to the vein and mine — watch HUD counters climb
-	_set_status("Scenario 1: walk to the vein, swing pickaxe — drops appear in HUD")
-	_set_step("walk to the first mining tile")
+	# Scenario 1: stand on the edge of the vein, swing many times,
+	# watch drops scatter and bob. Player isn't standing close enough
+	# for walk-over auto-pickup; drops stay visible.
+	_set_status("Scenario 1: pickaxe on tile A — drops scatter and bob in place")
+	_set_step("walk to a stand position above tile A")
 	await _walk_to(t0.global_position - Vector2(0, TILE_SIZE))
-	await _wait(0.4)
+	await _wait(0.3)
 
-	_set_step("select pickaxe and mine (10 swings — watch R/I/Cu in HUD)")
-	for i in range(10):
-		await _mine_at(t0)
+	_set_step("mine 8 swings — every swing spawns a Drop with arc + hover")
+	for i in range(8):
+		await _pickaxe_at(t0.global_position)
 		await _wait(0.05)
 	await _wait(0.5)
 
-	# Scenario 2: wrong tool no-op
-	_set_status("Scenario 2: shovel on a mining tile is a no-op")
-	_set_step("switch to shovel — swing — counters do NOT move")
-	player._set_tool("shovel")
-	await _wait(0.2)
-	player._swing_tool(t0.global_position)
-	await _wait(0.5)
-	_set_step("rock/iron/copper unchanged — only pickaxe yields drops here")
-	await _wait(0.8)
+	# Scenario 2: walk a short way to clear the area, drops sit
+	# unattended bobbing on the tile.
+	_set_status("Scenario 2: walk away — drops sit and hover, lifetime is 60s")
+	_set_step("step back so the drops are visible without overlap")
+	await _walk_to(t0.global_position - Vector2(0, TILE_SIZE * 2.5))
+	await _wait(2.0)
 
-	# Scenario 3: sweep across the vein
-	_set_status("Scenario 3: sweep — different tiles in the same vein all drop")
-	_set_step("walk to a different tile in the vein")
+	# Scenario 3: walk back over the drops and pick everything up.
+	# The HUD log panel will show the +1 for each drop.
+	_set_status("Scenario 3: walk back over the drops — auto-pickup credits inventory")
+	_set_step("sweep over the tile — Log panel ticks +1 per drop")
+	await _walk_to(t0.global_position)
+	await _wait(0.5)
+	# Sweep around in case any drops scattered slightly outside center
+	await _walk_to(t0.global_position + Vector2(20, 0))
+	await _walk_to(t0.global_position - Vector2(20, 0))
+	await _walk_to(t0.global_position + Vector2(0, 16))
+	await _wait(1.0)
+
+	# Scenario 4: wrong-tool no-op
+	_set_status("Scenario 4: shovel on a mining tile is a no-op")
+	_set_step("walk to tile B with shovel selected, swing — no drop spawns")
 	await _walk_to(t_b.global_position - Vector2(0, TILE_SIZE))
-	_set_step("mine tile B for 5 swings")
-	for i in range(5):
-		await _mine_at(t_b)
-		await _wait(0.05)
+	await _wait(0.2)
+	player._set_tool("shovel")
+	player._swing_tool(t_b.global_position)
+	await _wait(0.6)
+	_set_step("only pickaxe yields drops here — counter unchanged")
+	await _wait(1.0)
 
-	_set_step("walk to a third tile, mine it too")
+	# Scenario 5: mine a few drops on tile C and let them expire (in
+	# real game) — for the demo we just let them sit and walk away.
+	_set_status("Scenario 5: drops left unpickup'd — they blink and vanish at 60s (real game)")
+	_set_step("walk to tile C and mine 4 swings, then walk far away")
 	await _walk_to(t_c.global_position - Vector2(0, TILE_SIZE))
-	for i in range(5):
-		await _mine_at(t_c)
+	for i in range(4):
+		await _pickaxe_at(t_c.global_position)
 		await _wait(0.05)
-	await _wait(0.5)
-
-	# Scenario 4: no depletion — many swings on one tile
-	_set_status("Scenario 4: no depletion — pickaxe forever on the same tile")
-	_set_step("hammer one tile 20 times — drops keep coming")
-	await _walk_to(t0.global_position - Vector2(0, TILE_SIZE))
-	for i in range(20):
-		await _mine_at(t0)
-		await _wait(0.02)
-	await _wait(0.5)
-	_set_step("counter math: 40 swings total → ~28 rock, ~8 iron, ~4 copper")
+	_set_step("walk back to tile A and stay — drops on tile C will bob until pickup or expiry")
+	await _walk_to(t0.global_position - Vector2(0, TILE_SIZE * 2.5))
+	await _wait(3.0)
+	_set_step("(in real game, last 10s of life would blink before despawn)")
 	await _wait(2.0)
 
 	_set_status("=== mining demo complete ===")
 	_set_step("close window or Cmd+Q to exit")
-
-
-# Walk-already-there pickaxe swing helper. Player must already be standing
-# adjacent — no walk inside, no facing fix-up.
-func _mine_at(tile: Node) -> void:
-	if player.has_method("_set_tool"):
-		player._set_tool("pickaxe")
-	else:
-		player.current_tool = "pickaxe"
-	player._swing_tool(tile.global_position)
-	# Swing duration is ~0.32s; wait a tad longer to ensure it finishes
-	# before the next iteration sets is_acting again.
-	await _wait(0.38)

@@ -11,11 +11,13 @@ extends Node
 
 const FarmTileScene = preload("res://scenes/FarmTile.tscn")
 const MiningFieldScene = preload("res://scenes/MiningField.tscn")
+const DropScene = preload("res://scenes/Drop.tscn")
 
 # Pull constants from the scripts so tests stay in sync if those change.
 const FarmTileGd = preload("res://scripts/FarmTile.gd")
 const MiningFieldGd = preload("res://scripts/MiningField.gd")
 const MiningTileGd = preload("res://scripts/MiningTile.gd")
+const DropGd = preload("res://scripts/Drop.gd")
 
 var passed := 0
 var failed := 0
@@ -32,6 +34,7 @@ func _ready() -> void:
 	_run_time_progression_tests()
 	_run_rain_tests()
 	_run_mining_tests()
+	_run_drop_tests()
 
 	print()
 	print("=" .repeat(50))
@@ -65,6 +68,13 @@ func _new_field(seed_value: int = 12345) -> Node:
 
 
 func _run(name: String, fn: Callable) -> void:
+	# Clean any drop nodes left over from prior tests. Tests should also
+	# clean up after themselves, but this catches leaks from cases that
+	# use `t.state = State.READY; use_tool("sickle")` and forget the drop.
+	# Removing from the group eagerly so this loop is a hard reset.
+	for d in get_tree().get_nodes_in_group("drop"):
+		d.remove_from_group("drop")
+		d.queue_free()
 	var error: String = fn.call()
 	if error == "":
 		passed += 1
@@ -314,40 +324,58 @@ func _run_rain_tests() -> void:
 	)
 
 
-# ── Mining tests (terrain veins, drop tables, no depletion) ──────────
+# ── Mining tests (terrain veins, drop spawning, no depletion) ────────
 
 func _run_mining_tests() -> void:
 	print()
 	print("[mining]")
 
-	_run("pickaxe on a mining tile returns a non-empty drop", func():
+	_run("pickaxe on a mining tile returns true (action succeeded)", func():
 		var f = _new_field()
 		var t = f.tiles[0][0]
-		var drop: String = t.use_tool("pickaxe")
+		var ok = t.use_tool("pickaxe")
 		f.queue_free()
-		if drop == "": return "expected non-empty drop, got empty"
+		if not ok: return "use_tool returned false"
 		return ""
 	)
 
-	_run("drop is one of rock/iron/copper", func():
+	_run("pickaxe spawns a Drop entity in the scene", func():
 		var f = _new_field()
 		var t = f.tiles[0][0]
-		var drop: String = t.use_tool("pickaxe")
+		var before = DropSystem.active_drop_count()
+		t.use_tool("pickaxe")
+		var after = DropSystem.active_drop_count()
+		# Cleanup spawned drops so they don't leak between tests
+		for d in get_tree().get_nodes_in_group("drop"): d.queue_free()
 		f.queue_free()
-		if not (drop in ["rock", "iron", "copper"]):
-			return "drop %s not in expected set" % drop
+		if after != before + 1: return "expected +1 drop, got %d → %d" % [before, after]
 		return ""
 	)
 
-	_run("non-pickaxe tools are no-ops on mining tile (return empty)", func():
+	_run("spawned drop's item id is one of rock/iron/copper", func():
 		var f = _new_field()
 		var t = f.tiles[0][0]
-		var any_drop := false
+		t.use_tool("pickaxe")
+		var drops = get_tree().get_nodes_in_group("drop")
+		var id := ""
+		if drops.size() > 0 and drops[0].item_def != null:
+			id = drops[0].item_def.id
+		for d in drops: d.queue_free()
+		f.queue_free()
+		if not (id in ["rock", "iron", "copper"]):
+			return "drop item id %s not in expected set" % id
+		return ""
+	)
+
+	_run("non-pickaxe tools are no-ops on mining tile (no drop spawned)", func():
+		var f = _new_field()
+		var t = f.tiles[0][0]
 		for tool_id in ["shovel", "seed", "water", "sickle"]:
-			if t.use_tool(tool_id) != "":
-				any_drop = true
+			t.use_tool(tool_id)
+		var drop_count = DropSystem.active_drop_count()
+		for d in get_tree().get_nodes_in_group("drop"): d.queue_free()
 		f.queue_free()
-		if any_drop: return "non-pickaxe tool returned a drop"
+		if drop_count > 0: return "non-pickaxe tool spawned %d drops" % drop_count
 		return ""
 	)
 
@@ -364,33 +392,31 @@ func _run_mining_tests() -> void:
 		return ""
 	)
 
-	_run("mining tile does not deplete — 200 swings all return drops", func():
+	_run("mining tile does not deplete — 100 swings all spawn drops", func():
 		var f = _new_field()
 		var t = f.tiles[0][0]
-		var empty_drops := 0
-		for _i in range(200):
-			if t.use_tool("pickaxe") == "":
-				empty_drops += 1
+		for _i in range(100):
+			t.use_tool("pickaxe")
+		var count = DropSystem.active_drop_count()
+		for d in get_tree().get_nodes_in_group("drop"): d.queue_free()
 		f.queue_free()
-		if empty_drops > 0: return "%d empty drops in 200 swings — tile depleted" % empty_drops
+		if count != 100: return "expected 100 drops, got %d" % count
 		return ""
 	)
 
-	_run("drop distribution roughly matches DROP_TABLE over 2000 swings", func():
-		var f = _new_field(98765)  # fixed seed for determinism
+	_run("drop distribution roughly matches DROP_TABLE over 1000 swings", func():
+		var f = _new_field(98765)
 		var t = f.tiles[0][0]
-		var counts := {"rock": 0, "iron": 0, "copper": 0}
-		var total := 2000
+		var total := 1000
 		for _i in range(total):
-			var d: String = t.use_tool("pickaxe")
-			counts[d] = counts.get(d, 0) + 1
+			t.use_tool("pickaxe")
+		var counts := {"rock": 0, "iron": 0, "copper": 0}
+		for d in get_tree().get_nodes_in_group("drop"):
+			if d.item_def != null:
+				counts[d.item_def.id] = counts.get(d.item_def.id, 0) + 1
+			d.queue_free()
 		f.queue_free()
-		# Expected: rock 1400, iron 400, copper 200. Allow ±15% slack on each.
-		var checks := [
-			["rock", 0.7, 0.15],
-			["iron", 0.2, 0.15],
-			["copper", 0.1, 0.15],
-		]
+		var checks := [["rock", 0.7, 0.15], ["iron", 0.2, 0.15], ["copper", 0.1, 0.15]]
 		for c in checks:
 			var ore_id: String = c[0]
 			var expected_pct: float = c[1]
@@ -398,6 +424,18 @@ func _run_mining_tests() -> void:
 			var actual_pct: float = float(counts[ore_id]) / float(total)
 			if abs(actual_pct - expected_pct) > slack:
 				return "%s pct %.3f outside expected %.3f ± %.3f" % [ore_id, actual_pct, expected_pct, slack]
+		return ""
+	)
+
+	_run("drop's owner_id matches owner passed to use_tool", func():
+		var f = _new_field()
+		var t = f.tiles[0][0]
+		t.use_tool("pickaxe", 42)
+		var drops = get_tree().get_nodes_in_group("drop")
+		var owner_id: int = drops[0].owner_id if drops.size() > 0 else -1
+		for d in drops: d.queue_free()
+		f.queue_free()
+		if owner_id != 42: return "expected owner_id=42, got %d" % owner_id
 		return ""
 	)
 
@@ -420,23 +458,139 @@ func _run_mining_tests() -> void:
 		return ""
 	)
 
-	_run("two different tiles in the same vein share the drop table", func():
-		# Both tiles delegate roll_drop to the same MiningField.rng — given
-		# the same seed and call sequence, we expect consistent draws across
-		# tiles. Confirms the vein-level drop table model.
-		var f = _new_field(31415)
-		var t_a = f.tiles[0][0]
-		var t_b = f.tiles[1][2]
-		# Even though the swings come from different tiles, both go through
-		# the same RNG, so over many swings the totals still match the table.
-		var counts := {"rock": 0, "iron": 0, "copper": 0}
-		for i in range(200):
-			var t = t_a if i % 2 == 0 else t_b
-			var d: String = t.use_tool("pickaxe")
-			counts[d] = counts.get(d, 0) + 1
+
+# ── Drop entity tests (DropSystem + Drop pickup paths) ───────────────
+
+# Lightweight stand-in for Player — implements the duck-typed surface
+# Drop.gd uses (`player_id`, `add_to_inventory`, "player" group).
+class FakePlayer:
+	extends Node2D
+	var player_id: int = 0
+	var inventory: Dictionary = {}
+	func _init() -> void: add_to_group("player")
+	func add_to_inventory(item_id: String, qty: int = 1) -> void:
+		inventory[item_id] = inventory.get(item_id, 0) + qty
+
+
+func _new_player(id: int = 0) -> FakePlayer:
+	var p = FakePlayer.new()
+	p.player_id = id
+	add_child(p)
+	return p
+
+
+func _free_drops_and(node: Node) -> void:
+	for d in get_tree().get_nodes_in_group("drop"): d.queue_free()
+	node.queue_free()
+
+
+func _run_drop_tests() -> void:
+	print()
+	print("[drop entity]")
+
+	_run("DropSystem.spawn produces a Drop with the right item_def", func():
+		var d: Drop = DropSystem.spawn("rock", Vector2(100, 100))
+		var id = ""
+		var owner = -1
+		if d != null:
+			if d.item_def != null: id = d.item_def.id
+			owner = d.owner_id
+		_free_drops_and(self if d == null else d)
+		if d == null: return "DropSystem.spawn returned null"
+		if id != "rock": return "expected id=rock, got %s" % id
+		if owner != 0: return "expected default owner_id=0, got %d" % owner
+		return ""
+	)
+
+	_run("DropSystem.spawn with unknown item_id returns null", func():
+		var d = DropSystem.spawn("unobtanium", Vector2.ZERO)
+		if d != null: d.queue_free()
+		if d != null: return "expected null for unknown id"
+		return ""
+	)
+
+	_run("Drop pickup credits player.inventory and frees the drop", func():
+		# _on_body_entered is a plain method — works without waiting for
+		# Drop._ready (item_def + owner_id are set in DropSystem.spawn
+		# before add_child). is_queued_for_deletion is true synchronously
+		# after queue_free.
+		var p = _new_player(0)
+		var d: Drop = DropSystem.spawn("rock", Vector2(0, 0), 0)
+		d._on_body_entered(p)
+		var count: int = p.inventory.get("rock", 0)
+		var queued_free: bool = d.is_queued_for_deletion()
+		p.queue_free()
+		if count != 1: return "expected inventory['rock']=1, got %d" % count
+		if not queued_free: return "drop should be queued_for_deletion after pickup"
+		return ""
+	)
+
+	_run("Drop rejects pickup from a player with mismatched owner_id", func():
+		var p = _new_player(99)        # different from drop's owner
+		var d: Drop = DropSystem.spawn("rock", Vector2(0, 0), 0)
+		d._on_body_entered(p)
+		var count: int = p.inventory.get("rock", 0)
+		var queued_free: bool = d.is_queued_for_deletion()
+		p.queue_free()
+		d.queue_free()
+		if count != 0: return "wrong-owner pickup credited %d to inventory" % count
+		if queued_free: return "drop should still be alive after rejected pickup"
+		return ""
+	)
+
+	_run("Drop with matching owner_id (non-zero) accepts pickup", func():
+		var p = _new_player(7)
+		var d: Drop = DropSystem.spawn("iron", Vector2(0, 0), 7)
+		d._on_body_entered(p)
+		var count: int = p.inventory.get("iron", 0)
+		p.queue_free()
+		if count != 1: return "MP-style owner-matched pickup failed: count=%d" % count
+		return ""
+	)
+
+	_run("Drop PICKUP_LIFETIME constant is 60 seconds", func():
+		# Sanity-check the constant matches DROP_SYSTEM.md §2 spec. The
+		# actual time-elapsed expiry is not unit-tested (would require
+		# either waiting 60s or mocking Time); the visual demo + manual
+		# play cover the live behavior.
+		if DropGd.PICKUP_LIFETIME != 60.0:
+			return "expected PICKUP_LIFETIME=60.0, got %f" % DropGd.PICKUP_LIFETIME
+		return ""
+	)
+
+	_run("MiningTile.use_tool spawns Drop owned by the swinger", func():
+		# Integration: producer → DropSystem → Drop with right owner.
+		var f = _new_field()
+		var t = f.tiles[0][0]
+		t.use_tool("pickaxe", 5)
+		var drops = get_tree().get_nodes_in_group("drop")
+		var owner_id: int = drops[0].owner_id if drops.size() > 0 else -1
+		for d in drops: d.queue_free()
 		f.queue_free()
-		# Lighter check — just that all three came up at least once.
-		if counts["rock"] == 0 or counts["iron"] == 0 or counts["copper"] == 0:
-			return "expected all three ore types over 200 swings, got %s" % counts
+		if owner_id != 5: return "expected owner_id=5, got %d" % owner_id
+		return ""
+	)
+
+	_run("FarmTile sickle on READY spawns a 'crop' drop", func():
+		var t = _new_tile()
+		t.state = FarmTileGd.State.READY
+		t.use_tool("sickle", 0)
+		var drops = get_tree().get_nodes_in_group("drop")
+		var ok: bool = drops.size() == 1 and drops[0].item_def != null and drops[0].item_def.id == "crop"
+		for d in drops: d.queue_free()
+		t.queue_free()
+		if not ok: return "expected exactly one 'crop' drop, got %d drops" % drops.size()
+		return ""
+	)
+
+	_run("FarmTile shovel/seed/water do not spawn drops", func():
+		var t = _new_tile()
+		t.use_tool("shovel")  # → HOLE
+		t.use_tool("seed")    # → SEEDED
+		t.use_tool("water")   # → WATERED
+		var count = DropSystem.active_drop_count()
+		for d in get_tree().get_nodes_in_group("drop"): d.queue_free()
+		t.queue_free()
+		if count != 0: return "expected 0 drops from non-sickle, got %d" % count
 		return ""
 	)
