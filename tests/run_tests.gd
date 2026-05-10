@@ -610,3 +610,56 @@ func _run_drop_tests() -> void:
 		if count != 0: return "expected 0 drops from non-sickle, got %d" % count
 		return ""
 	)
+
+	# Bug repro: in the farming visual demo, Scenario 3's harvest sometimes
+	# didn't credit the crop because the dry-pause re-water loop ate enough
+	# real time that the drop's lifetime ran out before the walk-over.
+	# This locks down the contract: if a crop drop expires unpickup'd, the
+	# player's inventory must NOT increment. (The visual demo bug is a
+	# *too-short-lifetime* config issue, not a credit-leak bug — this test
+	# proves credits only flow through pickup, never through expiry.)
+	_run("sickle drop that expires unpickup'd does NOT credit inventory", func():
+		var snap = Tuning.snapshot()
+		Tuning.drop_pickup_lifetime = 0.05
+		var p = _new_player(0)
+		var t = _new_tile()
+		t.state = FarmTileGd.State.READY
+		t.use_tool("sickle", 0)  # spawns crop drop, transitions tile → EMPTY
+		# Simulate the player taking too long: backdate every drop's
+		# spawn_time and tick _process so they hit the lifetime check.
+		for d in get_tree().get_nodes_in_group("drop"):
+			d.spawn_time_ms -= 200  # well past 0.05s lifetime
+			d._process(0.0)
+		var inv_count: int = p.inventory.get("crop", 0)
+		var any_alive: bool = false
+		for d in get_tree().get_nodes_in_group("drop"):
+			if not d.is_queued_for_deletion(): any_alive = true
+		Tuning.restore(snap)
+		p.queue_free()
+		t.queue_free()
+		if inv_count != 0: return "expired drop credited %d to inventory" % inv_count
+		if any_alive: return "drop should be queued_for_deletion after lifetime"
+		return ""
+	)
+
+	# Sister test: same setup, but the player walks over BEFORE the lifetime
+	# elapses. Inventory should be credited exactly once. Confirms pickup
+	# beats expiry when timing is favorable.
+	_run("sickle drop picked up before lifetime credits inventory", func():
+		var snap = Tuning.snapshot()
+		Tuning.drop_pickup_lifetime = 60.0  # plenty of time
+		var p = _new_player(0)
+		var t = _new_tile()
+		t.state = FarmTileGd.State.READY
+		t.use_tool("sickle", 0)
+		# Pick up the drop immediately by simulating body_entered on the
+		# fake player. (Walk-over auto-pickup uses the same path.)
+		for d in get_tree().get_nodes_in_group("drop"):
+			d._on_body_entered(p)
+		var inv_count: int = p.inventory.get("crop", 0)
+		Tuning.restore(snap)
+		p.queue_free()
+		t.queue_free()
+		if inv_count != 1: return "expected inventory['crop']=1, got %d" % inv_count
+		return ""
+	)
