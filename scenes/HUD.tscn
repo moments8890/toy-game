@@ -4,7 +4,7 @@
 [ext_resource type="StyleBox" path="res://assets/ui/styles/log_tab_normal.tres" id="2_tabnorm"]
 [ext_resource type="Script" uid="uid://imadkp8r1c48" path="res://scripts/BagSlot.gd" id="4_bagslot"]
 [ext_resource type="StyleBox" path="res://assets/ui/styles/held_box.tres" id="5_heldbox"]
-[ext_resource type="PackedScene" path="res://scenes/CharacterSheet.tscn" id="6_charsheet"]
+[ext_resource type="PackedScene" uid="uid://8ode0rw341t2" path="res://scenes/CharacterSheet.tscn" id="6_charsheet"]
 
 [sub_resource type="StyleBoxFlat" id="panel_style"]
 content_margin_left = 8.0
@@ -806,3 +806,4 @@ text = "x"
 horizontal_alignment = 1
 
 [node name="CharacterSheet" parent="." instance=ExtResource("6_charsheet")]
+layout_mode = 3
