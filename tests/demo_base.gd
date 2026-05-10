@@ -1,0 +1,138 @@
+extends Node
+
+# Shared helpers for visual demos. Concrete demos extend this script,
+# implement _run_demo(), and use the helpers below to drive the real
+# Player through scripted scenarios.
+#
+# What you get:
+#   - world, player, farm, quarry references after _ready awaits a frame
+#   - _set_status / _set_step text routing (HUD + stdout)
+#   - _walk_to(target_world_pos) — synthesizes Input.action_press
+#   - _wait(seconds) — sugar for create_timer().timeout
+#   - _tile_world_pos(tx, ty) — farm grid → world pos
+#   - _use_tool_on_tile(tool, tx, ty) — walk + tool-select + swing
+#   - _pickaxe_rock(rock) — walk + tool-select + swing at rock pos
+#
+# Everything routed through the production code paths — no test-only
+# bypasses, no fake events. The player you watch IS the player you ship.
+
+const MainScene = preload("res://scenes/Main.tscn")
+
+const TILE_SIZE := 32
+const ARRIVAL_THRESHOLD := 6.0
+
+var world: Node
+var player: CharacterBody2D
+var farm: Node2D
+var quarry: Node2D
+var step_n := 0
+
+@onready var status_label: Label = $StatusLayer/Panel/StatusLabel
+@onready var step_label: Label = $StatusLayer/Panel/StepLabel
+
+
+func _ready() -> void:
+	world = MainScene.instantiate()
+	add_child(world)
+	await get_tree().process_frame
+
+	player = world.get_node("Player")
+	farm = world.get_node("Farm")
+	quarry = world.get_node_or_null("Quarry")
+	if player == null or farm == null:
+		_set_status("ERROR: Player/Farm not found in Main.tscn")
+		return
+
+	await _wait(1.0)
+	_run_demo()
+
+
+# Override in concrete demos.
+func _run_demo() -> void:
+	push_error("demo_base._run_demo() not overridden")
+
+
+# ── Status helpers ───────────────────────────────────────────────────
+
+func _set_status(text: String) -> void:
+	status_label.text = text
+	print("[demo] %s" % text)
+
+
+func _set_step(text: String) -> void:
+	step_n += 1
+	step_label.text = "Step %d: %s" % [step_n, text]
+	print("  step %d: %s" % [step_n, text])
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+# ── Real input synthesis ─────────────────────────────────────────────
+
+func _release_movement() -> void:
+	for action in ["move_left", "move_right", "move_up", "move_down"]:
+		Input.action_release(action)
+
+
+# Walk the player toward target_world_pos by pressing the appropriate
+# move_* action each frame. Uses the actual production movement code path
+# (player._physics_process reads action strength → sets velocity → move_and_slide).
+func _walk_to(target_world_pos: Vector2, timeout := 5.0) -> void:
+	var t := 0.0
+	while t < timeout:
+		var diff := target_world_pos - player.global_position
+		if diff.length() < ARRIVAL_THRESHOLD:
+			break
+		_release_movement()
+		if abs(diff.x) > abs(diff.y):
+			Input.action_press("move_right" if diff.x > 0 else "move_left")
+		else:
+			Input.action_press("move_down" if diff.y > 0 else "move_up")
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	_release_movement()
+
+
+func _tile_world_pos(tile_x: int, tile_y: int) -> Vector2:
+	return farm.global_position + Vector2(
+		tile_x * TILE_SIZE + TILE_SIZE / 2,
+		tile_y * TILE_SIZE + TILE_SIZE / 2,
+	)
+
+
+# Stand adjacent to a tile and use a tool on it. Walks the player there,
+# selects the tool, then calls the player's real _swing_tool with the
+# tile's world pos as the target.
+func _use_tool_on_tile(tool_name: String, tile_x: int, tile_y: int) -> void:
+	var target := _tile_world_pos(tile_x, tile_y)
+	var stand_pos := target - Vector2(0, TILE_SIZE)
+	await _walk_to(stand_pos)
+	await _wait(0.15)
+
+	if player.has_method("_set_tool"):
+		player._set_tool(tool_name)
+	else:
+		player.current_tool = tool_name
+
+	player._swing_tool(target)
+	await _wait(0.45)
+
+
+# Drive a pickaxe swing at a real OreRock. Walks the player adjacent
+# (one tile above the rock), selects pickaxe, swings at the rock's
+# world position. Mirrors _use_tool_on_tile but for rocks.
+func _pickaxe_rock(rock: Node) -> void:
+	var target: Vector2 = rock.global_position
+	var stand_pos := target - Vector2(0, TILE_SIZE)
+	await _walk_to(stand_pos)
+	await _wait(0.15)
+
+	if player.has_method("_set_tool"):
+		player._set_tool("pickaxe")
+	else:
+		player.current_tool = "pickaxe"
+
+	player._swing_tool(target)
+	await _wait(0.45)
