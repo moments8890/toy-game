@@ -2008,3 +2008,17 @@ func _run_economy_tests() -> void:
 		if rock_after != 5: return "expected rock=5 unchanged, got %d" % rock_after
 		return ""
 	)
+
+	_run("bulk_sell input action exists with KEY_G", func():
+		if not InputMap.has_action("bulk_sell"):
+			return "InputMap missing 'bulk_sell' action"
+		var events := InputMap.action_get_events("bulk_sell")
+		if events.is_empty():
+			return "action has no events bound"
+		var key_event: InputEventKey = events[0] as InputEventKey
+		if key_event == null:
+			return "first event is not InputEventKey"
+		if key_event.physical_keycode != KEY_G:
+			return "expected physical_keycode KEY_G (71), got %d" % key_event.physical_keycode
+		return ""
+	)

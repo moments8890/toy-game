@@ -151,6 +151,9 @@ func _physics_process(_delta: float) -> void:
 	elif not Input.is_key_pressed(KEY_E):
 		_eat_held = false
 
+	if Input.is_action_just_pressed("bulk_sell"):
+		sell_inventory_for_gold()
+
 	if is_acting:
 		velocity = Vector2.ZERO
 		return
