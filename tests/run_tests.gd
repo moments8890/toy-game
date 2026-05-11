@@ -2022,3 +2022,28 @@ func _run_economy_tests() -> void:
 			return "expected physical_keycode KEY_G (71), got %d" % key_event.physical_keycode
 		return ""
 	)
+
+	_run("HUD SellBtn press calls Player.sell_inventory_for_gold", func():
+		var hud_scene = preload("res://scenes/HUD.tscn")
+		var hud = hud_scene.instantiate()
+		add_child(hud)
+		var sell_btn: Button = hud.get_node_or_null("BagPanel/VB/HeldRow/SellBtn")
+		if sell_btn == null:
+			hud.queue_free()
+			return "HUD has no BagPanel/VB/HeldRow/SellBtn"
+		# Stub _player directly — HUD's deferred _wire_signals won't find a
+		# player in this test scene, but _on_sell_pressed only needs the ref.
+		var p = _new_real_player(0)
+		hud._player = p
+		p.inventory.clear()
+		p.inventory["rock"] = 4
+		sell_btn.pressed.emit()
+		var rock_after: int = p.inventory.get("rock", -1)
+		var gold_after: int = Stats.gold
+		hud.queue_free()
+		p.queue_free()
+		# rock=2 (seeded in Task 3): 4*2 = 8
+		if gold_after != 8: return "expected Stats.gold=8, got %d" % gold_after
+		if rock_after != 0: return "expected rock=0 after sell, got %d" % rock_after
+		return ""
+	)

@@ -362,6 +362,13 @@ size_flags_vertical = 4
 theme_override_font_sizes/font_size = 9
 text = "info"
 
+[node name="SellBtn" type="Button" parent="BagPanel/VB/HeldRow"]
+custom_minimum_size = Vector2(36, 22)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 9
+text = "sell"
+
 [node name="HB" type="GridContainer" parent="BagPanel/VB"]
 layout_mode = 2
 theme_override_constants/h_separation = 4
