@@ -45,6 +45,7 @@ func _ready() -> void:
 	_run_forge_recipe_tests()
 	_run_forge_entity_tests()
 	_run_forge_ui_tests()
+	_run_forge_polish_tests()
 
 	print()
 	print("=" .repeat(50))
@@ -1837,5 +1838,77 @@ func _run_forge_ui_tests() -> void:
 		ui.queue_free()
 		p.queue_free()
 		if visible_after: return "scrim click should close ForgeUI"
+		return ""
+	)
+
+
+# ── Forge polish: tier tint, crafted-item-in-bag (FORGE_DESIGN §2 Step 5) ──
+
+func _run_forge_polish_tests() -> void:
+	print()
+	print("[forge polish]")
+
+	const HUDGd = preload("res://scripts/HUD.gd")
+
+	_run("HUD tints held icon with stone color when current tool is pickaxe_stone", func():
+		var hud = preload("res://scenes/HUD.tscn").instantiate()
+		add_child(hud)
+		hud._on_tool_changed("pickaxe_stone")
+		var tint: Color = hud.held_icon.modulate
+		hud.queue_free()
+		var expected: Color = HUDGd.TOOL_TINTS["pickaxe_stone"]
+		if not tint.is_equal_approx(expected):
+			return "expected stone tint %s, got %s" % [expected, tint]
+		return ""
+	)
+
+	_run("HUD tints held icon with iron color when current tool is pickaxe_iron", func():
+		var hud = preload("res://scenes/HUD.tscn").instantiate()
+		add_child(hud)
+		hud._on_tool_changed("pickaxe_iron")
+		var tint: Color = hud.held_icon.modulate
+		hud.queue_free()
+		var expected: Color = HUDGd.TOOL_TINTS["pickaxe_iron"]
+		if not tint.is_equal_approx(expected):
+			return "expected iron tint %s, got %s" % [expected, tint]
+		return ""
+	)
+
+	_run("HUD resets held icon tint to white for non-pickaxe tools", func():
+		var hud = preload("res://scenes/HUD.tscn").instantiate()
+		add_child(hud)
+		hud._on_tool_changed("pickaxe_iron")  # tinted
+		hud._on_tool_changed("shovel")        # should reset
+		var tint: Color = hud.held_icon.modulate
+		hud.queue_free()
+		if not tint.is_equal_approx(Color(1, 1, 1, 1)):
+			return "expected white reset for shovel, got %s" % tint
+		return ""
+	)
+
+	_run("try_craft success adds the output to player.inventory", func():
+		var p = _new_real_player(0)
+		p.inventory["rock"] = 5
+		p.inventory["iron_ore"] = 5
+		Stats.tool_uses["pickaxe_stone"] = Tuning.forge_star_threshold_pickaxe_stone
+		Stats.energy = 100
+		var before: int = int(p.inventory.get("pickaxe_iron", 0))
+		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
+		var after: int = int(p.inventory.get("pickaxe_iron", 0))
+		p.queue_free()
+		if not ok: return "try_craft should succeed"
+		if after != before + 1:
+			return "expected pickaxe_iron inventory delta=+1, got %d→%d" % [before, after]
+		return ""
+	)
+
+	_run("HUD BAG_BINDINGS includes pickaxe_iron in an unlocked slot", func():
+		var hud = preload("res://scenes/HUD.tscn").instantiate()
+		add_child(hud)
+		var idx: int = hud.BAG_BINDINGS.find("pickaxe_iron")
+		var unlocked: int = hud.BAG_UNLOCKED
+		hud.queue_free()
+		if idx < 0: return "BAG_BINDINGS should include pickaxe_iron"
+		if idx >= unlocked: return "pickaxe_iron binding sits in a locked slot (%d of %d unlocked)" % [idx, unlocked]
 		return ""
 	)

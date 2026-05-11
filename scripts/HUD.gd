@@ -54,12 +54,21 @@ const TOOL_TEXTURES := {
 	"pickaxe_iron":  preload("res://assets/tools_graybox/tool_pickaxe.png"),
 }
 
+# Per-tier visual tint for the held-tool icon. Until tier-specific sprites
+# land, modulate is the cheapest way to distinguish stone vs iron at a
+# glance (FORGE_DESIGN §2 Step 5). Tools not in this table use white
+# (default — no tint). Bag slots inherit the same tint via _render_bag_slot.
+const TOOL_TINTS := {
+	"pickaxe_stone": Color(0.85, 0.75, 0.55, 1),
+	"pickaxe_iron":  Color(0.75, 0.82, 0.92, 1),
+}
+
 # Bag is a 2x8 grid (16 slots). Default 10 are unlocked; the last 6 are
 # locked placeholders (rendered translucent with an "x" mark) — unlock via
 # the bag-upgrade flow when it lands. Bindings are mutable so BagSlot.gd
 # drag/drop can rebind items between slots. When a save system exists,
 # this moves to a per-player Array persisted to disk.
-var BAG_BINDINGS: Array[String] = ["rock", "iron_ore", "copper_ore", "crop", "", "", "", "", "", "", "", "", "", "", "", ""]
+var BAG_BINDINGS: Array[String] = ["rock", "iron_ore", "copper_ore", "crop", "pickaxe_iron", "", "", "", "", "", "", "", "", "", "", ""]
 const BAG_SLOT_COUNT := 16
 const BAG_UNLOCKED := 10  # slots 0..BAG_UNLOCKED-1 accept items; the rest are locked
 const LOG_CAP := 50  # max lines kept per channel; oldest trimmed first
@@ -257,6 +266,7 @@ func _on_tool_changed(tool_id: String) -> void:
 	_held_tool = tool_id
 	var tex: Texture2D = TOOL_TEXTURES.get(tool_id)
 	held_icon.texture = tex
+	held_icon.modulate = TOOL_TINTS.get(tool_id, Color(1, 1, 1, 1))
 	# Tooltip carries the item name since the highlight box is icon-only now.
 	held_icon.tooltip_text = tool_id
 	_refresh_star_badge()
@@ -344,6 +354,7 @@ func _render_bag_slot(slot_index: int, item_id: String, count: int) -> void:
 	var def: ItemDef = ItemRegistry.get_def(item_id)
 	icon.texture = def.sprite if def != null else null
 	icon.visible = (icon.texture != null)
+	icon.modulate = TOOL_TINTS.get(item_id, Color(1, 1, 1, 1))
 	count_label.text = "%d" % count if count > 1 else ""
 
 

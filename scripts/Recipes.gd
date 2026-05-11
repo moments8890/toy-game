@@ -107,8 +107,10 @@ func _consume_material(player: Node, item_id: String, qty: int) -> void:
 	player.inventory_changed.emit(item_id, player.inventory[item_id])
 
 
-# Hand the output to the player. Tools route to the right tier slot;
-# materials route through the standard inventory pipe.
+# Hand the output to the player. Tools update the tier slot AND credit
+# inventory — the inventory line is the visible "you crafted it" beat
+# (bag slot pops, +1 log line). Materials skip the tier path and just
+# add to inventory.
 func _produce_output(player: Node, output: String) -> void:
 	var def: ItemDef = ItemRegistry.get_def(output)
 	if def != null and def.category == "tool" and output.begins_with("pickaxe"):
@@ -118,5 +120,4 @@ func _produce_output(player: Node, output: String) -> void:
 		if player.current_tool.begins_with("pickaxe"):
 			player.current_tool = output
 			player.tool_changed.emit(output)
-	else:
-		player.add_to_inventory(output)
+	player.add_to_inventory(output)
