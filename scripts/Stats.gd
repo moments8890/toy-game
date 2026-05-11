@@ -70,6 +70,20 @@ func earn_gold(amount: int) -> void:
 	gold_changed.emit(gold)
 
 
+# Try to spend `amount` gold. Returns true on success (gold reduced) or when
+# amount <= 0 (no-op success — symmetric to try_spend's cost <= 0 path).
+# Returns false on overdraw without mutating gold. Ships in v1 even though
+# no surface calls it yet — NPC vendors / shops are the first consumers.
+func try_spend_gold(amount: int) -> bool:
+	if amount <= 0:
+		return true
+	if gold < amount:
+		return false
+	gold -= amount
+	gold_changed.emit(gold)
+	return true
+
+
 # Per-tool energy cost lookup. Centralized here so FarmTile/MiningTile/
 # future tile types share one source of truth instead of duplicating the
 # tool→cost match. Unknown tools default to 0 (free, callers should be

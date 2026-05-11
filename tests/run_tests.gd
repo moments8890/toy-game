@@ -1956,3 +1956,16 @@ func _run_economy_tests() -> void:
 		if not captured.is_empty(): return "signal should not fire on zero/negative, got %s" % [captured]
 		return ""
 	)
+
+	_run("Stats.try_spend_gold succeeds when affordable, fails when not", func():
+		Stats.earn_gold(100)
+		var ok_spend: bool = Stats.try_spend_gold(30)
+		var after_spend: int = Stats.gold
+		var ok_overdraw: bool = Stats.try_spend_gold(200)
+		var after_overdraw: int = Stats.gold
+		if not ok_spend: return "expected true for affordable spend"
+		if after_spend != 70: return "expected gold=70 after spending 30, got %d" % after_spend
+		if ok_overdraw: return "expected false for overdraw"
+		if after_overdraw != 70: return "gold mutated despite overdraw: %d" % after_overdraw
+		return ""
+	)
