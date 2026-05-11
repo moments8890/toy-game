@@ -10,5 +10,5 @@ display_name = "Crop"
 sprite = ExtResource("2")
 category = "crop"
 stack_size = 999
-sell_price = 0
+sell_price = 5
 food_energy = 8

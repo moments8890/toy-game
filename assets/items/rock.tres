@@ -10,4 +10,4 @@ display_name = "Rock"
 sprite = ExtResource("2")
 category = "ore"
 stack_size = 999
-sell_price = 0
+sell_price = 2
