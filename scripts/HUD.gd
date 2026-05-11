@@ -33,7 +33,6 @@ extends CanvasLayer
 @onready var forge_ui: Control = $ForgeUI
 @onready var use_btn: Button = $BagPanel/VB/HeldRow/UseBtn
 @onready var info_btn: Button = $BagPanel/VB/HeldRow/InfoBtn
-@onready var sell_btn: Button = $BagPanel/VB/HeldRow/SellBtn
 @onready var btn_tasks: Button = $ActionStack/HB/BtnTasks
 @onready var btn_char: Button = $ActionStack/HB/BtnCharacter
 @onready var btn_map: Button = $ActionStack/HB/BtnMap
@@ -97,7 +96,6 @@ func _ready() -> void:
 	_set_log_channel("system")
 	use_btn.pressed.connect(_on_use_pressed)
 	info_btn.pressed.connect(func(): _on_held_action("Info"))
-	sell_btn.pressed.connect(_on_sell_pressed)
 	btn_tasks.pressed.connect(func(): _on_action("tasks"))
 	btn_char.pressed.connect(func(): _on_action("char"))
 	btn_map.pressed.connect(func(): _on_action("map"))
@@ -122,12 +120,6 @@ func _on_use_pressed() -> void:
 		return
 	if not _player.eat_one_food():
 		Log.system("nothing to eat — bag has no food items")
-
-
-func _on_sell_pressed() -> void:
-	if _player == null:
-		return
-	_player.sell_inventory_for_gold()
 
 
 func _on_minute_tick(h: int, m: int) -> void:
