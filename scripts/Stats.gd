@@ -19,6 +19,12 @@ signal energy_changed(value: int, max: int)
 var energy: int
 var max_energy: int
 
+# Tool-use counter (FORGE_DESIGN §2 Step 2). Keyed by tool_id; incremented
+# on every successful try_spend_for(). Drives the derived ⭐ flag — once
+# a tool's count crosses its Tuning threshold it qualifies as a "starred"
+# forge input. Not persisted as a flag; recomputed via is_starred().
+var tool_uses: Dictionary = {}
+
 
 func _ready() -> void:
 	max_energy = Tuning.energy_max
@@ -68,12 +74,43 @@ func cost_for(tool_id: String) -> int:
 
 # Spend the tool's cost atomically. Returns true if the tool may proceed,
 # false if too tired (in which case caller no-ops + surfaces the message).
+# On success, also bumps the tool_uses counter — the forge ⭐ gate reads
+# this to decide when a base tool qualifies as a next-tier input.
 func try_spend_for(tool_id: String) -> bool:
-	return try_spend(cost_for(tool_id))
+	if not try_spend(cost_for(tool_id)):
+		return false
+	tool_uses[tool_id] = tool_uses.get(tool_id, 0) + 1
+	return true
+
+
+# How many successful swings this tool has logged. Returns 0 for tools
+# the player has never used (or unknown tool_ids).
+func uses_of(tool_id: String) -> int:
+	return tool_uses.get(tool_id, 0)
+
+
+# Per-tool ⭐ threshold lookup. Returns 0 for tools with no forge ladder
+# configured — is_starred() interprets that as "never stars" rather than
+# "instantly starred." Add a case here when a new tool gets a tier ladder.
+func _threshold_for(tool_id: String) -> int:
+	match tool_id:
+		"pickaxe_stone": return Tuning.forge_star_threshold_pickaxe_stone
+	return 0
+
+
+# Derived ⭐ flag: true once tool_uses[tool_id] crosses the configured
+# threshold. Tools with no threshold configured never star.
+func is_starred(tool_id: String) -> bool:
+	var threshold := _threshold_for(tool_id)
+	if threshold <= 0:
+		return false
+	return uses_of(tool_id) >= threshold
 
 
 # Test helper — reset energy to full without going through normal flows.
+# Also clears tool_uses so forge-counter tests start from zero.
 func reset() -> void:
 	max_energy = Tuning.energy_max
 	energy = max_energy
+	tool_uses.clear()
 	energy_changed.emit(energy, max_energy)

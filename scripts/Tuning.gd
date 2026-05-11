@@ -47,6 +47,12 @@ var energy_cost_water: int = 1
 var energy_cost_sickle: int = 2
 var energy_cost_pickaxe: int = 3
 
+# Forge / tool-tier (FORGE_DESIGN.md §2 Step 2). Threshold = number of
+# successful swings before the base tool earns ⭐ status and becomes a
+# valid forge input for the next tier. v1 spike value; designers will
+# raise this once the loop ships.
+var forge_star_threshold_pickaxe_stone: int = 20
+
 
 func _ready() -> void:
 	_load_json(CONFIG_PATH)
@@ -95,6 +101,7 @@ func snapshot() -> Dictionary:
 		"energy_cost_water": energy_cost_water,
 		"energy_cost_sickle": energy_cost_sickle,
 		"energy_cost_pickaxe": energy_cost_pickaxe,
+		"forge_star_threshold_pickaxe_stone": forge_star_threshold_pickaxe_stone,
 	}
 
 

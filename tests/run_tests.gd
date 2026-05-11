@@ -41,6 +41,7 @@ func _ready() -> void:
 	_run_world_clock_tests()
 	_run_energy_tests()
 	_run_character_sheet_tests()
+	_run_forge_tool_use_tests()
 
 	print()
 	print("=" .repeat(50))
@@ -1246,5 +1247,105 @@ func _run_character_sheet_tests() -> void:
 		sheet.queue_free()
 		if hidden_after_esc != false: return "Esc opened a hidden sheet (should no-op)"
 		if visible_after_esc != false: return "Esc didn't close a visible sheet"
+		return ""
+	)
+
+
+# ── Forge tool-use counter + ⭐ derived flag (FORGE_DESIGN §2 Step 2) ──
+
+func _run_forge_tool_use_tests() -> void:
+	print()
+	print("[forge tool-use]")
+
+	_run("tool_uses starts empty after Stats.reset()", func():
+		var n: int = Stats.uses_of("pickaxe_stone")
+		if n != 0: return "expected 0 uses for fresh pickaxe_stone, got %d" % n
+		return ""
+	)
+
+	_run("successful try_spend_for increments tool_uses by 1", func():
+		Stats.energy = 100
+		var ok: bool = Stats.try_spend_for("pickaxe_stone")
+		var n: int = Stats.uses_of("pickaxe_stone")
+		if not ok: return "try_spend_for returned false despite full energy"
+		if n != 1: return "expected uses=1 after one swing, got %d" % n
+		return ""
+	)
+
+	_run("failed try_spend_for does NOT increment tool_uses", func():
+		Stats.energy = 0
+		var ok: bool = Stats.try_spend_for("pickaxe_stone")
+		var n: int = Stats.uses_of("pickaxe_stone")
+		if ok: return "try_spend_for should fail at 0 energy"
+		if n != 0: return "uses incremented despite failed spend: got %d" % n
+		return ""
+	)
+
+	_run("uses_of accumulates across multiple swings", func():
+		Stats.energy = 100
+		for i in 5:
+			Stats.try_spend_for("pickaxe_stone")
+		var n: int = Stats.uses_of("pickaxe_stone")
+		if n != 5: return "expected uses=5 after 5 swings, got %d" % n
+		return ""
+	)
+
+	_run("is_starred is false before threshold", func():
+		Stats.energy = 100
+		# 19 swings — one below default threshold of 20.
+		for i in (Tuning.forge_star_threshold_pickaxe_stone - 1):
+			Stats.try_spend_for("pickaxe_stone")
+		var starred: bool = Stats.is_starred("pickaxe_stone")
+		if starred: return "expected not starred at %d uses, got starred" % (Tuning.forge_star_threshold_pickaxe_stone - 1)
+		return ""
+	)
+
+	_run("is_starred flips true exactly at threshold", func():
+		Stats.energy = 100
+		for i in Tuning.forge_star_threshold_pickaxe_stone:
+			Stats.try_spend_for("pickaxe_stone")
+		var starred: bool = Stats.is_starred("pickaxe_stone")
+		if not starred: return "expected starred at threshold (%d uses)" % Tuning.forge_star_threshold_pickaxe_stone
+		return ""
+	)
+
+	_run("is_starred stays true above threshold", func():
+		Stats.energy = 100
+		for i in (Tuning.forge_star_threshold_pickaxe_stone + 3):
+			Stats.try_spend_for("pickaxe_stone")
+		var starred: bool = Stats.is_starred("pickaxe_stone")
+		if not starred: return "expected starred above threshold, got not"
+		return ""
+	)
+
+	_run("is_starred is false for tools with no threshold configured", func():
+		Stats.energy = 100
+		# Shovel has no forge threshold — it should never be starred even
+		# after many uses (no ladder configured for it in v1).
+		for i in 50:
+			Stats.try_spend_for("shovel")
+		var starred: bool = Stats.is_starred("shovel")
+		if starred: return "shovel has no threshold, should never star"
+		return ""
+	)
+
+	_run("Stats.reset() clears tool_uses", func():
+		Stats.energy = 100
+		for i in 5:
+			Stats.try_spend_for("pickaxe_stone")
+		Stats.reset()
+		var n: int = Stats.uses_of("pickaxe_stone")
+		if n != 0: return "expected uses=0 after reset, got %d" % n
+		return ""
+	)
+
+	_run("Tuning.snapshot/restore round-trips forge_star_threshold_pickaxe_stone", func():
+		var snap: Dictionary = Tuning.snapshot()
+		if not snap.has("forge_star_threshold_pickaxe_stone"):
+			return "snapshot missing forge_star_threshold_pickaxe_stone"
+		Tuning.forge_star_threshold_pickaxe_stone = 99
+		Tuning.restore(snap)
+		if Tuning.forge_star_threshold_pickaxe_stone != 20:
+			return "restore did not return threshold to 20, got %d" % Tuning.forge_star_threshold_pickaxe_stone
 		return ""
 	)
