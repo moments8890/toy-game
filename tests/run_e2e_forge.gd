@@ -57,6 +57,27 @@ func _run() -> void:
 	Stats.tool_uses["pickaxe_stone"] = Tuning.forge_star_threshold_pickaxe_stone
 	Stats.energy = 100
 
+	# Picking prerequisite check: the same point query physics_object_picking
+	# uses internally must find the forge's Area2D at its own world
+	# position. This catches everything we can short of driving the OS
+	# cursor — missing/null CollisionShape2D, mis-sized shape, Area2D on
+	# wrong collision layer, position-vs-shape mismatch. Anything past
+	# this point is Godot's internal cursor → picking wiring.
+	var space_state := forge.get_world_2d().direct_space_state
+	var query := PhysicsPointQueryParameters2D.new()
+	query.position = forge.global_position
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	var hits := space_state.intersect_point(query)
+	var hit_forge := false
+	for hit in hits:
+		var collider: Object = hit.get("collider")
+		if collider is Area2D and (collider as Node).get_parent() == forge:
+			hit_forge = true
+			break
+	if not hit_forge:
+		_fail("forge Area2D not findable at world=%s — collision shape / layer issue" % forge.global_position)
+
 	# Synthesize a left-click at the forge's on-screen position. Picking
 	# needs the cursor to "land on" the Area2D first, so we drive a
 	# motion event before the press. Each step needs a frame to settle
