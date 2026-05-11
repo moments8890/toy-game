@@ -1989,3 +1989,22 @@ func _run_economy_tests() -> void:
 		if iron_after != 0: return "expected iron_ore=0 after sell, got %d" % iron_after
 		return ""
 	)
+
+	_run("Player.sell_inventory_for_gold leaves items with sell_price=0 untouched", func():
+		# Temporarily flip rock's sell_price to 0 (shared ItemRegistry instance).
+		var rock_def: ItemDef = ItemRegistry.get_def("rock")
+		var saved_price: int = rock_def.sell_price
+		rock_def.sell_price = 0
+		var p = _new_real_player(0)
+		p.inventory.clear()
+		p.inventory["rock"] = 5
+		var earned: int = p.sell_inventory_for_gold()
+		var rock_after: int = p.inventory.get("rock", -1)
+		var gold_after: int = Stats.gold
+		rock_def.sell_price = saved_price
+		p.queue_free()
+		if earned != 0: return "expected earned=0 (no sellable items), got %d" % earned
+		if gold_after != 0: return "expected Stats.gold=0, got %d" % gold_after
+		if rock_after != 5: return "expected rock=5 unchanged, got %d" % rock_after
+		return ""
+	)
