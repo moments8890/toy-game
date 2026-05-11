@@ -40,6 +40,10 @@ func _ready() -> void:
 	Log.debug("Main ready — solo farming + mining graybox")
 	Log.debug("WASD = move | 1-5 = tools | SPACE/click = use")
 	Log.debug("G = grid | T = tasks | C = char | M = map | O = settings")
+	# Godot 4's root viewport ships with physics_object_picking = false, so
+	# Area2D.input_event never fires on clicks until we flip it. The Forge
+	# entity (and any future world-clickables) relies on this.
+	get_viewport().physics_object_picking = true
 	_setup_camera()
 	_paint_ground()
 	_setup_grid_overlay()

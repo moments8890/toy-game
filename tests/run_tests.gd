@@ -1663,6 +1663,20 @@ func _run_forge_entity_tests() -> void:
 		return ""
 	)
 
+	_run("Forge marks left-click as input-handled so Player doesn't shadow-swing", func():
+		var forge = preload("res://scenes/Forge.tscn").instantiate()
+		add_child(forge)
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = true
+		forge._on_area_input_event(get_viewport(), event, 0)
+		var handled: bool = get_viewport().is_input_handled()
+		forge.queue_free()
+		if not handled:
+			return "expected viewport input to be marked handled after left-click on forge"
+		return ""
+	)
+
 	_run("Forge ignores right-click and mouse-release events", func():
 		var forge = preload("res://scenes/Forge.tscn").instantiate()
 		add_child(forge)
