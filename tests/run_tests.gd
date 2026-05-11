@@ -1349,3 +1349,94 @@ func _run_forge_tool_use_tests() -> void:
 			return "restore did not return threshold to 20, got %d" % Tuning.forge_star_threshold_pickaxe_stone
 		return ""
 	)
+
+	_run("tool_use_changed signal fires on successful try_spend_for", func():
+		Stats.energy = 100
+		var received: Array = []
+		var cb := func(tool_id: String, uses: int):
+			received.append([tool_id, uses])
+		Stats.tool_use_changed.connect(cb)
+		Stats.try_spend_for("pickaxe_stone")
+		Stats.tool_use_changed.disconnect(cb)
+		if received.size() != 1:
+			return "expected 1 signal emission, got %d" % received.size()
+		if received[0][0] != "pickaxe_stone":
+			return "expected tool_id=pickaxe_stone, got %s" % received[0][0]
+		if received[0][1] != 1:
+			return "expected uses=1, got %d" % received[0][1]
+		return ""
+	)
+
+	_run("tool_use_changed does NOT fire on failed try_spend_for", func():
+		Stats.energy = 0
+		var received: Array = []
+		var cb := func(tool_id: String, uses: int):
+			received.append([tool_id, uses])
+		Stats.tool_use_changed.connect(cb)
+		Stats.try_spend_for("pickaxe_stone")
+		Stats.tool_use_changed.disconnect(cb)
+		if received.size() != 0:
+			return "signal fired on failed spend: %d emissions" % received.size()
+		return ""
+	)
+
+	_run("HUD star_badge is hidden at startup with no tool used", func():
+		var hud = preload("res://scenes/HUD.tscn").instantiate()
+		add_child(hud)
+		var badge: Label = hud.get_node_or_null("BagPanel/VB/HeldRow/HeldBox/StarBadge")
+		var visible_at_start: bool = badge.visible if badge != null else true
+		hud.queue_free()
+		if badge == null: return "HUD has no StarBadge node at BagPanel/VB/HeldRow/HeldBox/StarBadge"
+		if visible_at_start: return "StarBadge should default to hidden"
+		return ""
+	)
+
+	_run("HUD star_badge shows when held tool crosses threshold", func():
+		Stats.energy = 100
+		for i in Tuning.forge_star_threshold_pickaxe_stone:
+			Stats.try_spend_for("pickaxe_stone")
+		var hud = preload("res://scenes/HUD.tscn").instantiate()
+		add_child(hud)
+		hud._on_tool_changed("pickaxe_stone")
+		var badge: Label = hud.get_node_or_null("BagPanel/VB/HeldRow/HeldBox/StarBadge")
+		var visible_after: bool = badge.visible if badge != null else false
+		hud.queue_free()
+		if badge == null: return "StarBadge missing"
+		if not visible_after: return "StarBadge should be visible after pickaxe_stone crossed threshold"
+		return ""
+	)
+
+	_run("HUD star_badge hides when switching to unstarred tool", func():
+		Stats.energy = 100
+		for i in Tuning.forge_star_threshold_pickaxe_stone:
+			Stats.try_spend_for("pickaxe_stone")
+		var hud = preload("res://scenes/HUD.tscn").instantiate()
+		add_child(hud)
+		hud._on_tool_changed("pickaxe_stone")
+		hud._on_tool_changed("shovel")
+		var badge: Label = hud.get_node_or_null("BagPanel/VB/HeldRow/HeldBox/StarBadge")
+		var visible_after: bool = badge.visible if badge != null else true
+		hud.queue_free()
+		if badge == null: return "StarBadge missing"
+		if visible_after: return "StarBadge should hide when active tool is unstarred shovel"
+		return ""
+	)
+
+	_run("HUD star_badge updates live when held tool crosses threshold via tool_use_changed", func():
+		Stats.energy = 100
+		var hud = preload("res://scenes/HUD.tscn").instantiate()
+		add_child(hud)
+		hud._on_tool_changed("pickaxe_stone")
+		var badge: Label = hud.get_node_or_null("BagPanel/VB/HeldRow/HeldBox/StarBadge")
+		var visible_before: bool = badge.visible if badge != null else true
+		# Cross threshold while the pickaxe is the active tool — HUD should
+		# react via Stats.tool_use_changed without us calling _on_tool_changed again.
+		for i in Tuning.forge_star_threshold_pickaxe_stone:
+			Stats.try_spend_for("pickaxe_stone")
+		var visible_after: bool = badge.visible if badge != null else false
+		hud.queue_free()
+		if badge == null: return "StarBadge missing"
+		if visible_before: return "StarBadge should be hidden before crossing threshold"
+		if not visible_after: return "StarBadge should appear live after crossing threshold"
+		return ""
+	)

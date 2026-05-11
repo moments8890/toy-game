@@ -29,6 +29,7 @@ extends CanvasLayer
 @onready var bag: GridContainer = $BagPanel/VB/HB
 @onready var bag_panel: PanelContainer = $BagPanel
 @onready var held_icon: TextureRect = $BagPanel/VB/HeldRow/HeldBox/HeldIcon
+@onready var star_badge: Label = $BagPanel/VB/HeldRow/HeldBox/StarBadge
 @onready var use_btn: Button = $BagPanel/VB/HeldRow/UseBtn
 @onready var info_btn: Button = $BagPanel/VB/HeldRow/InfoBtn
 @onready var btn_tasks: Button = $ActionStack/HB/BtnTasks
@@ -70,6 +71,11 @@ const TILE_SIZE := 32
 
 var _player: Node2D = null
 
+# Last tool_id passed to _on_tool_changed — drives the ⭐ badge so the live
+# Stats.tool_use_changed handler doesn't need to reach into _player (which
+# is null in headless HUD tests).
+var _held_tool: String = ""
+
 
 func _ready() -> void:
 	add_to_group("hud")
@@ -89,6 +95,7 @@ func _ready() -> void:
 	_on_minute_tick(WorldClock.hour, WorldClock.minute)
 	Stats.energy_changed.connect(_on_energy_changed)
 	_on_energy_changed(Stats.energy, Stats.max_energy)
+	Stats.tool_use_changed.connect(_on_tool_use_changed)
 	call_deferred("_wire_signals")
 	call_deferred("_setup_minimap_viewport")
 
@@ -239,10 +246,25 @@ func _on_tool_changed(tool_id: String) -> void:
 	# Held-item widget mirrors the player's current tool. When tools become
 	# inventory items proper, this widget will read from a `held_item` slot
 	# the player binds via right-click → "hold".
+	_held_tool = tool_id
 	var tex: Texture2D = TOOL_TEXTURES.get(tool_id)
 	held_icon.texture = tex
 	# Tooltip carries the item name since the highlight box is icon-only now.
 	held_icon.tooltip_text = tool_id
+	_refresh_star_badge()
+
+
+# ⭐ badge driver: visible only when the currently-held tool has crossed its
+# forge threshold. Refreshes on tool switches and on every Stats.tool_use_changed
+# emission (so the badge appears live the moment the threshold tick happens).
+func _on_tool_use_changed(tool_id: String, _uses: int) -> void:
+	if tool_id != _held_tool:
+		return
+	_refresh_star_badge()
+
+
+func _refresh_star_badge() -> void:
+	star_badge.visible = Stats.is_starred(_held_tool)
 
 
 func _on_inventory_changed(item_id: String, count: int) -> void:

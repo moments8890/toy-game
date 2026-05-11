@@ -15,6 +15,9 @@ extends Node
 #       on _ready so HUD subscribers can render the initial value.
 
 signal energy_changed(value: int, max: int)
+# Fires after every successful try_spend_for() — HUD subscribes to refresh
+# the ⭐ badge on the held-tool icon when uses crosses the Tuning threshold.
+signal tool_use_changed(tool_id: String, uses: int)
 
 var energy: int
 var max_energy: int
@@ -79,7 +82,9 @@ func cost_for(tool_id: String) -> int:
 func try_spend_for(tool_id: String) -> bool:
 	if not try_spend(cost_for(tool_id)):
 		return false
-	tool_uses[tool_id] = tool_uses.get(tool_id, 0) + 1
+	var n: int = tool_uses.get(tool_id, 0) + 1
+	tool_uses[tool_id] = n
+	tool_use_changed.emit(tool_id, n)
 	return true
 
 
