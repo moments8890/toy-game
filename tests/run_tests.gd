@@ -1969,3 +1969,23 @@ func _run_economy_tests() -> void:
 		if after_overdraw != 70: return "gold mutated despite overdraw: %d" % after_overdraw
 		return ""
 	)
+
+	_run("Player.sell_inventory_for_gold converts sellable items to gold and clears stacks", func():
+		var p = _new_real_player(0)
+		# Player._ready pre-emits zero-counts for rock/iron_ore/copper_ore/crop.
+		# Clear that so the seed below is the only relevant state.
+		p.inventory.clear()
+		p.inventory["rock"] = 3
+		p.inventory["iron_ore"] = 2
+		var earned: int = p.sell_inventory_for_gold()
+		var rock_after: int = p.inventory.get("rock", -1)
+		var iron_after: int = p.inventory.get("iron_ore", -1)
+		var gold_after: int = Stats.gold
+		p.queue_free()
+		# rock=2, iron_ore=8 (seeded in Task 3): 3*2 + 2*8 = 22
+		if earned != 22: return "expected earned=22, got %d" % earned
+		if gold_after != 22: return "expected Stats.gold=22, got %d" % gold_after
+		if rock_after != 0: return "expected rock=0 after sell, got %d" % rock_after
+		if iron_after != 0: return "expected iron_ore=0 after sell, got %d" % iron_after
+		return ""
+	)

@@ -116,6 +116,31 @@ func eat_one_food() -> bool:
 	return false
 
 
+# Bulk-sell every sellable stack in inventory at its ItemDef.sell_price.
+# Returns the total gold earned (for tests / callers). Zeros each sold stack
+# but preserves the key so subsequent add_to_inventory calls don't lose the
+# pre-emit guarantee. Per spec, food items with sell_price > 0 ARE sold —
+# the player decides when to press G; no carve-out for crops.
+func sell_inventory_for_gold() -> int:
+	var total := 0
+	for item_id in inventory.keys():
+		var count: int = inventory[item_id]
+		if count <= 0:
+			continue
+		var def: ItemDef = ItemRegistry.get_def(item_id)
+		if def == null or def.sell_price <= 0:
+			continue
+		total += count * def.sell_price
+		inventory[item_id] = 0
+		inventory_changed.emit(item_id, 0)
+	if total > 0:
+		Stats.earn_gold(total)
+		Log.system("sold for %dg" % total)
+	else:
+		Log.system("nothing sellable")
+	return total
+
+
 func _physics_process(_delta: float) -> void:
 	for i in TOOL_KEYS.size():
 		if Input.is_key_pressed(TOOL_KEYS[i]):
