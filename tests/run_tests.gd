@@ -43,6 +43,7 @@ func _ready() -> void:
 	_run_character_sheet_tests()
 	_run_forge_tool_use_tests()
 	_run_forge_recipe_tests()
+	_run_forge_entity_tests()
 
 	print()
 	print("=" .repeat(50))
@@ -1618,5 +1619,68 @@ func _run_forge_recipe_tests() -> void:
 		if not ok: return "try_craft should succeed"
 		if current_after != "shovel":
 			return "expected current_tool to stay 'shovel', got %s" % current_after
+		return ""
+	)
+
+
+# ── Forge furniture entity (FORGE_DESIGN §2 Step 4a) ──
+
+func _run_forge_entity_tests() -> void:
+	print()
+	print("[forge entity]")
+
+	_run("Forge.tscn instantiates and joins the 'forge' group", func():
+		var forge = preload("res://scenes/Forge.tscn").instantiate()
+		add_child(forge)
+		var in_group: bool = forge.is_in_group("forge")
+		forge.queue_free()
+		if not in_group: return "Forge should add itself to the 'forge' group"
+		return ""
+	)
+
+	_run("Forge emits interact_requested on left-click input_event", func():
+		var forge = preload("res://scenes/Forge.tscn").instantiate()
+		add_child(forge)
+		var emissions: Array = []
+		var cb := func(node): emissions.append(node)
+		forge.interact_requested.connect(cb)
+
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = true
+		# Direct invocation of the handler — Area2D.input_event would
+		# normally route the same signature.
+		forge._on_area_input_event(get_viewport(), event, 0)
+
+		forge.interact_requested.disconnect(cb)
+		forge.queue_free()
+		if emissions.size() != 1:
+			return "expected 1 emission, got %d" % emissions.size()
+		if emissions[0] != forge:
+			return "expected forge to emit itself as the arg"
+		return ""
+	)
+
+	_run("Forge ignores right-click and mouse-release events", func():
+		var forge = preload("res://scenes/Forge.tscn").instantiate()
+		add_child(forge)
+		var emissions: Array = []
+		var cb := func(_node): emissions.append(true)
+		forge.interact_requested.connect(cb)
+
+		var right_click := InputEventMouseButton.new()
+		right_click.button_index = MOUSE_BUTTON_RIGHT
+		right_click.pressed = true
+		forge._on_area_input_event(get_viewport(), right_click, 0)
+
+		var release := InputEventMouseButton.new()
+		release.button_index = MOUSE_BUTTON_LEFT
+		release.pressed = false
+		forge._on_area_input_event(get_viewport(), release, 0)
+
+		forge.interact_requested.disconnect(cb)
+		forge.queue_free()
+		if emissions.size() != 0:
+			return "expected 0 emissions for right-click/release, got %d" % emissions.size()
 		return ""
 	)
