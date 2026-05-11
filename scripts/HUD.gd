@@ -30,6 +30,7 @@ extends CanvasLayer
 @onready var bag_panel: PanelContainer = $BagPanel
 @onready var held_icon: TextureRect = $BagPanel/VB/HeldRow/HeldBox/HeldIcon
 @onready var star_badge: Label = $BagPanel/VB/HeldRow/HeldBox/StarBadge
+@onready var forge_ui: Control = $ForgeUI
 @onready var use_btn: Button = $BagPanel/VB/HeldRow/UseBtn
 @onready var info_btn: Button = $BagPanel/VB/HeldRow/InfoBtn
 @onready var btn_tasks: Button = $ActionStack/HB/BtnTasks
@@ -150,6 +151,13 @@ func _wire_signals() -> void:
 	else:
 		push_warning("HUD: no player found in 'player' group")
 
+	# Forge entities advertise themselves via the "forge" group. Wire each
+	# instance's interact_requested → ForgeUI so any forge in the scene
+	# opens the same shared panel. Future placement system will add forges
+	# at runtime — see _on_forge_added for the late-arrival path.
+	for forge in get_tree().get_nodes_in_group("forge"):
+		_connect_forge(forge)
+
 	var weather = get_tree().get_first_node_in_group("weather")
 	if weather != null:
 		weather.rain_started.connect(_on_rain_started)
@@ -265,6 +273,18 @@ func _on_tool_use_changed(tool_id: String, _uses: int) -> void:
 
 func _refresh_star_badge() -> void:
 	star_badge.visible = Stats.is_starred(_held_tool)
+
+
+func _connect_forge(forge: Node) -> void:
+	if forge.interact_requested.is_connected(_on_forge_interact):
+		return
+	forge.interact_requested.connect(_on_forge_interact)
+
+
+func _on_forge_interact(_forge: Node) -> void:
+	if _player == null:
+		return
+	forge_ui.open(_player)
 
 
 func _on_inventory_changed(item_id: String, count: int) -> void:

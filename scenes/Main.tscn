@@ -1,12 +1,13 @@
-[gd_scene load_steps=8 format=3 uid="uid://dl877o6qhxdda"]
+[gd_scene load_steps=9 format=3 uid="uid://dl877o6qhxdda"]
 
 [ext_resource type="Script" uid="uid://q5hou0lht2ei" path="res://scripts/Main.gd" id="1"]
-[ext_resource type="PackedScene" path="res://scenes/Player.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://scenes/Farm.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://scenes/HUD.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://bhfioahwvy0uc" path="res://scenes/Player.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://b0rrtoi47617e" path="res://scenes/Farm.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://da8yyj6u2ktgp" path="res://scenes/HUD.tscn" id="4"]
 [ext_resource type="Script" uid="uid://dlqdxgg86e04w" path="res://scripts/Weather.gd" id="5"]
 [ext_resource type="TileSet" uid="uid://dv42fow1j1f2n" path="res://assets/tiles/farm_tileset.tres" id="6_tileset"]
 [ext_resource type="PackedScene" path="res://scenes/MiningField.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://scenes/Forge.tscn" id="8_forge"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1")
@@ -33,6 +34,9 @@ z_index = 4
 
 [node name="Player" parent="." instance=ExtResource("2")]
 position = Vector2(384, 224)
+
+[node name="Forge" parent="." instance=ExtResource("8_forge")]
+position = Vector2(384, 416)
 
 [node name="Camera" type="Camera2D" parent="Player"]
 zoom = Vector2(2, 2)

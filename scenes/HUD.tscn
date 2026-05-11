@@ -1,10 +1,11 @@
-[gd_scene load_steps=10 format=3 uid="uid://da8yyj6u2ktgp"]
+[gd_scene load_steps=11 format=3 uid="uid://da8yyj6u2ktgp"]
 
 [ext_resource type="Script" uid="uid://0ns1t2sm8phb" path="res://scripts/HUD.gd" id="1"]
 [ext_resource type="StyleBox" path="res://assets/ui/styles/log_tab_normal.tres" id="2_tabnorm"]
 [ext_resource type="Script" uid="uid://imadkp8r1c48" path="res://scripts/BagSlot.gd" id="4_bagslot"]
 [ext_resource type="StyleBox" path="res://assets/ui/styles/held_box.tres" id="5_heldbox"]
 [ext_resource type="PackedScene" uid="uid://8ode0rw341t2" path="res://scenes/CharacterSheet.tscn" id="6_charsheet"]
+[ext_resource type="PackedScene" path="res://scenes/ForgeUI.tscn" id="7_forgeui"]
 
 [sub_resource type="StyleBoxFlat" id="panel_style"]
 content_margin_left = 8.0
@@ -197,7 +198,7 @@ stretch = true
 
 [node name="MinimapViewport" type="SubViewport" parent="MinimapPanel/VB/MapContainer"]
 handle_input_locally = false
-size = Vector2i(170, 130)
+size = Vector2i(172, 130)
 render_target_update_mode = 4
 
 [node name="MinimapCamera" type="Camera2D" parent="MinimapPanel/VB/MapContainer/MinimapViewport"]
@@ -346,7 +347,6 @@ offset_right = 38.0
 offset_bottom = 12.0
 theme_override_font_sizes/font_size = 12
 text = "⭐"
-mouse_filter = 2
 
 [node name="UseBtn" type="Button" parent="BagPanel/VB/HeldRow"]
 custom_minimum_size = Vector2(36, 22)
@@ -817,4 +817,7 @@ text = "x"
 horizontal_alignment = 1
 
 [node name="CharacterSheet" parent="." instance=ExtResource("6_charsheet")]
+layout_mode = 3
+
+[node name="ForgeUI" parent="." instance=ExtResource("7_forgeui")]
 layout_mode = 3

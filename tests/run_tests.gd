@@ -1795,6 +1795,33 @@ func _run_forge_ui_tests() -> void:
 		return ""
 	)
 
+	_run("HUD opens its ForgeUI when a Forge fires interact_requested", func():
+		var p = _new_real_player(0)
+		var forge = preload("res://scenes/Forge.tscn").instantiate()
+		add_child(forge)
+		var hud = preload("res://scenes/HUD.tscn").instantiate()
+		add_child(hud)
+		# Drive the wiring directly — _wire_signals is call_deferred from
+		# HUD._ready and won't have fired in this synchronous test. The
+		# deferred path is what ships in real play; here we verify the
+		# forge → hud → ForgeUI hookup that _connect_forge installs.
+		hud._player = p
+		hud._connect_forge(forge)
+
+		var ui: Control = hud.get_node_or_null("ForgeUI")
+		var pre_visible: bool = ui.visible if ui != null else false
+		forge.interact_requested.emit(forge)
+		var post_visible: bool = ui.visible if ui != null else false
+
+		hud.queue_free()
+		forge.queue_free()
+		p.queue_free()
+		if ui == null: return "HUD has no ForgeUI child"
+		if pre_visible: return "ForgeUI should start hidden"
+		if not post_visible: return "ForgeUI should open after Forge.interact_requested fires"
+		return ""
+	)
+
 	_run("ForgeUI scrim click closes the panel", func():
 		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
 		add_child(ui)
