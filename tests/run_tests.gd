@@ -42,6 +42,7 @@ func _ready() -> void:
 	_run_energy_tests()
 	_run_character_sheet_tests()
 	_run_forge_tool_use_tests()
+	_run_forge_recipe_tests()
 
 	print()
 	print("=" .repeat(50))
@@ -1438,5 +1439,184 @@ func _run_forge_tool_use_tests() -> void:
 		if badge == null: return "StarBadge missing"
 		if visible_before: return "StarBadge should be hidden before crossing threshold"
 		if not visible_after: return "StarBadge should appear live after crossing threshold"
+		return ""
+	)
+
+
+# ── Forge recipe table + try_craft (FORGE_DESIGN §2 Step 3) ──
+
+func _run_forge_recipe_tests() -> void:
+	print()
+	print("[forge recipes]")
+
+	# Helper — stage a player with full materials and a ⭐stone pickaxe so
+	# try_craft can succeed. Caller is responsible for freeing the player.
+	var stage_ready_player := func() -> Node2D:
+		var p = _new_real_player(0)
+		p.inventory["rock"] = 5
+		p.inventory["iron_ore"] = 5
+		Stats.tool_uses["pickaxe_stone"] = Tuning.forge_star_threshold_pickaxe_stone
+		Stats.energy = 100
+		return p
+
+	_run("Recipes has pickaxe_iron entry with expected shape", func():
+		var r: Dictionary = Recipes.get_recipe("pickaxe_iron")
+		if r.is_empty(): return "pickaxe_iron recipe missing"
+		if not r.has("inputs"): return "recipe missing 'inputs'"
+		if not r.has("requires_starred"): return "recipe missing 'requires_starred'"
+		if not r.has("energy_cost"): return "recipe missing 'energy_cost'"
+		if not r.has("output"): return "recipe missing 'output'"
+		var inputs: Dictionary = r["inputs"]
+		if inputs.get("rock", 0) != 3: return "expected rock=3 in inputs"
+		if inputs.get("iron_ore", 0) != 3: return "expected iron_ore=3 in inputs"
+		if inputs.get("pickaxe_stone", 0) != 1: return "expected pickaxe_stone=1 in inputs"
+		if not (r["requires_starred"] as Array).has("pickaxe_stone"):
+			return "expected requires_starred to include pickaxe_stone"
+		if r["output"] != "pickaxe_iron": return "expected output=pickaxe_iron"
+		return ""
+	)
+
+	_run("try_craft returns false for unknown recipe", func():
+		var p = _new_real_player(0)
+		var ok: bool = Recipes.try_craft("totally_fake_recipe", p)
+		p.queue_free()
+		if ok: return "expected false for unknown recipe, got true"
+		return ""
+	)
+
+	_run("try_craft fails when materials missing — no mutation", func():
+		var p = _new_real_player(0)
+		# ⭐ + energy fine, but no rock/iron_ore in inventory.
+		Stats.tool_uses["pickaxe_stone"] = Tuning.forge_star_threshold_pickaxe_stone
+		Stats.energy = 100
+		var energy_before := Stats.energy
+		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
+		var tier_after: String = p.current_pickaxe_tier
+		var energy_after := Stats.energy
+		p.queue_free()
+		if ok: return "try_craft should fail without materials"
+		if tier_after != "pickaxe_stone": return "tier mutated despite failure: %s" % tier_after
+		if energy_after != energy_before: return "energy spent despite failure"
+		return ""
+	)
+
+	_run("try_craft fails when pickaxe_stone not ⭐ — no mutation", func():
+		var p = _new_real_player(0)
+		p.inventory["rock"] = 5
+		p.inventory["iron_ore"] = 5
+		Stats.energy = 100
+		# tool_uses["pickaxe_stone"] left at 0 — not starred.
+		var rock_before: int = p.inventory["rock"]
+		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
+		var rock_after: int = p.inventory["rock"]
+		var tier_after: String = p.current_pickaxe_tier
+		p.queue_free()
+		if ok: return "try_craft should fail when stone pickaxe not ⭐"
+		if rock_after != rock_before: return "rock consumed despite failure"
+		if tier_after != "pickaxe_stone": return "tier upgraded despite failure"
+		return ""
+	)
+
+	_run("try_craft fails when energy < cost — no mutation", func():
+		var p = _new_real_player(0)
+		p.inventory["rock"] = 5
+		p.inventory["iron_ore"] = 5
+		Stats.tool_uses["pickaxe_stone"] = Tuning.forge_star_threshold_pickaxe_stone
+		var recipe: Dictionary = Recipes.get_recipe("pickaxe_iron")
+		Stats.energy = recipe["energy_cost"] - 1  # one shy
+		var rock_before: int = p.inventory["rock"]
+		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
+		var rock_after: int = p.inventory["rock"]
+		var energy_after := Stats.energy
+		p.queue_free()
+		if ok: return "try_craft should fail when too tired"
+		if rock_after != rock_before: return "rock consumed despite too-tired failure"
+		if energy_after != recipe["energy_cost"] - 1: return "energy mutated despite failure"
+		return ""
+	)
+
+	_run("try_craft success consumes materials by recipe amounts", func():
+		var p: Node2D = stage_ready_player.call()
+		var rock_before: int = p.inventory["rock"]
+		var iron_before: int = p.inventory["iron_ore"]
+		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
+		var rock_after: int = p.inventory["rock"]
+		var iron_after: int = p.inventory["iron_ore"]
+		p.queue_free()
+		if not ok: return "try_craft should succeed with full stage"
+		if rock_after != rock_before - 3:
+			return "expected rock delta=-3, got %d→%d" % [rock_before, rock_after]
+		if iron_after != iron_before - 3:
+			return "expected iron_ore delta=-3, got %d→%d" % [iron_before, iron_after]
+		return ""
+	)
+
+	_run("try_craft success spends energy_cost energy", func():
+		var p: Node2D = stage_ready_player.call()
+		var recipe: Dictionary = Recipes.get_recipe("pickaxe_iron")
+		var energy_before := Stats.energy
+		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
+		var energy_after := Stats.energy
+		p.queue_free()
+		if not ok: return "try_craft should succeed"
+		if energy_after != energy_before - int(recipe["energy_cost"]):
+			return "expected energy=%d, got %d" % [energy_before - int(recipe["energy_cost"]), energy_after]
+		return ""
+	)
+
+	_run("try_craft success upgrades current_pickaxe_tier to output", func():
+		var p: Node2D = stage_ready_player.call()
+		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
+		var tier: String = p.current_pickaxe_tier
+		p.queue_free()
+		if not ok: return "try_craft should succeed"
+		if tier != "pickaxe_iron":
+			return "expected current_pickaxe_tier=pickaxe_iron, got %s" % tier
+		return ""
+	)
+
+	_run("try_craft success clears Stats.tool_uses for consumed tool", func():
+		var p: Node2D = stage_ready_player.call()
+		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
+		var uses: int = Stats.uses_of("pickaxe_stone")
+		p.queue_free()
+		if not ok: return "try_craft should succeed"
+		if uses != 0:
+			return "expected pickaxe_stone uses=0 after consume, got %d" % uses
+		return ""
+	)
+
+	_run("try_craft success refreshes current_tool when holding the old pickaxe", func():
+		var p: Node2D = stage_ready_player.call()
+		# Equip the pickaxe — pressing "5" resolves to the tier.
+		p._set_tool("pickaxe")
+		if p.current_tool != "pickaxe_stone":
+			p.queue_free()
+			return "test setup: expected current_tool=pickaxe_stone, got %s" % p.current_tool
+		var emissions: Array = []
+		var cb := func(tid: String): emissions.append(tid)
+		p.tool_changed.connect(cb)
+		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
+		p.tool_changed.disconnect(cb)
+		var current_after: String = p.current_tool
+		p.queue_free()
+		if not ok: return "try_craft should succeed"
+		if current_after != "pickaxe_iron":
+			return "expected current_tool=pickaxe_iron after upgrade, got %s" % current_after
+		if not emissions.has("pickaxe_iron"):
+			return "tool_changed should have emitted with pickaxe_iron"
+		return ""
+	)
+
+	_run("try_craft success does NOT swap current_tool when not holding a pickaxe", func():
+		var p: Node2D = stage_ready_player.call()
+		# Holding shovel — tier upgrade shouldn't force-equip the iron.
+		p._set_tool("shovel")
+		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
+		var current_after: String = p.current_tool
+		p.queue_free()
+		if not ok: return "try_craft should succeed"
+		if current_after != "shovel":
+			return "expected current_tool to stay 'shovel', got %s" % current_after
 		return ""
 	)

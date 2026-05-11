@@ -24,6 +24,7 @@ ItemRegistry="*res://scripts/ItemRegistry.gd"
 DropSystem="*res://scripts/DropSystem.gd"
 WorldClock="*res://scripts/WorldClock.gd"
 Stats="*res://scripts/Stats.gd"
+Recipes="*res://scripts/Recipes.gd"
 
 [display]
 
