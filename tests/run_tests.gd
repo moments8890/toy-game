@@ -44,6 +44,7 @@ func _ready() -> void:
 	_run_forge_tool_use_tests()
 	_run_forge_recipe_tests()
 	_run_forge_entity_tests()
+	_run_forge_ui_tests()
 
 	print()
 	print("=" .repeat(50))
@@ -1682,5 +1683,132 @@ func _run_forge_entity_tests() -> void:
 		forge.queue_free()
 		if emissions.size() != 0:
 			return "expected 0 emissions for right-click/release, got %d" % emissions.size()
+		return ""
+	)
+
+
+# ── ForgeUI modal (FORGE_DESIGN §2 Step 4b) ──
+
+func _run_forge_ui_tests() -> void:
+	print()
+	print("[forge ui]")
+
+	_run("ForgeUI starts hidden", func():
+		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
+		add_child(ui)
+		var hidden_at_start: bool = not ui.visible
+		ui.queue_free()
+		if not hidden_at_start: return "ForgeUI should default to hidden"
+		return ""
+	)
+
+	_run("ForgeUI.open(player) shows the panel and binds player", func():
+		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
+		add_child(ui)
+		var p = _new_real_player(0)
+		ui.open(p)
+		var visible_after: bool = ui.visible
+		ui.queue_free()
+		p.queue_free()
+		if not visible_after: return "open() should make ForgeUI visible"
+		return ""
+	)
+
+	_run("ForgeUI.close() hides the panel", func():
+		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
+		add_child(ui)
+		var p = _new_real_player(0)
+		ui.open(p)
+		ui.close()
+		var visible_after: bool = ui.visible
+		ui.queue_free()
+		p.queue_free()
+		if visible_after: return "close() should hide ForgeUI"
+		return ""
+	)
+
+	_run("ForgeUI renders one row per recipe in Recipes.RECIPES", func():
+		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
+		add_child(ui)
+		var p = _new_real_player(0)
+		ui.open(p)
+		var rows: int = ui.recipe_row_count()
+		ui.queue_free()
+		p.queue_free()
+		if rows != Recipes.RECIPES.size():
+			return "expected %d rows, got %d" % [Recipes.RECIPES.size(), rows]
+		return ""
+	)
+
+	_run("ForgeUI rows surface output id and energy_cost", func():
+		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
+		add_child(ui)
+		var p = _new_real_player(0)
+		ui.open(p)
+		var row: Node = ui.get_recipe_row("pickaxe_iron")
+		var summary: String = ui.row_summary("pickaxe_iron")
+		ui.queue_free()
+		p.queue_free()
+		if row == null: return "ForgeUI missing row for pickaxe_iron"
+		if not summary.contains("pickaxe_iron"):
+			return "row summary should mention 'pickaxe_iron'; got: %s" % summary
+		var recipe: Dictionary = Recipes.get_recipe("pickaxe_iron")
+		if not summary.contains(str(recipe["energy_cost"])):
+			return "row summary should include energy cost %d; got: %s" % [int(recipe["energy_cost"]), summary]
+		return ""
+	)
+
+	_run("ForgeUI Craft button calls Recipes.try_craft for the bound recipe", func():
+		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
+		add_child(ui)
+		var p = _new_real_player(0)
+		p.inventory["rock"] = 5
+		p.inventory["iron_ore"] = 5
+		Stats.tool_uses["pickaxe_stone"] = Tuning.forge_star_threshold_pickaxe_stone
+		Stats.energy = 100
+		ui.open(p)
+		ui.press_craft("pickaxe_iron")
+		var tier_after: String = p.current_pickaxe_tier
+		ui.queue_free()
+		p.queue_free()
+		if tier_after != "pickaxe_iron":
+			return "Craft button should have crafted pickaxe_iron; tier=%s" % tier_after
+		return ""
+	)
+
+	_run("ForgeUI Esc (ui_cancel) closes when visible, no-ops when hidden", func():
+		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
+		add_child(ui)
+		var event := InputEventAction.new()
+		event.action = "ui_cancel"
+		event.pressed = true
+		ui._unhandled_input(event)
+		var hidden_after_esc: bool = ui.visible
+		var p = _new_real_player(0)
+		ui.open(p)
+		ui._unhandled_input(event)
+		var visible_after_esc: bool = ui.visible
+		ui.queue_free()
+		p.queue_free()
+		if hidden_after_esc: return "Esc opened a hidden ForgeUI (should no-op)"
+		if visible_after_esc: return "Esc didn't close a visible ForgeUI"
+		return ""
+	)
+
+	_run("ForgeUI scrim click closes the panel", func():
+		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
+		add_child(ui)
+		var p = _new_real_player(0)
+		ui.open(p)
+		# Direct invocation of the scrim handler — actual click path
+		# routes through Control gui_input wired in _ready.
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = true
+		ui._on_scrim_gui_input(event)
+		var visible_after: bool = ui.visible
+		ui.queue_free()
+		p.queue_free()
+		if visible_after: return "scrim click should close ForgeUI"
 		return ""
 	)
