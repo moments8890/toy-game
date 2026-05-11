@@ -18,9 +18,13 @@ signal energy_changed(value: int, max: int)
 # Fires after every successful try_spend_for() — HUD subscribes to refresh
 # the ⭐ badge on the held-tool icon when uses crosses the Tuning threshold.
 signal tool_use_changed(tool_id: String, uses: int)
+# Fires whenever the gold balance moves. Source-of-truth for HUD/character
+# sheet gold readouts and (eventually) NPC sales / quest reward toasts.
+signal gold_changed(value: int)
 
 var energy: int
 var max_energy: int
+var gold: int = 0
 
 # Tool-use counter (FORGE_DESIGN §2 Step 2). Keyed by tool_id; incremented
 # on every successful try_spend_for(). Drives the derived ⭐ flag — once
@@ -54,6 +58,16 @@ func gain(amount: int) -> void:
 		return
 	energy = min(energy + amount, max_energy)
 	energy_changed.emit(energy, max_energy)
+
+
+# Credit `amount` gold. Source-of-truth for all earn paths (bulk-sell today,
+# quest rewards / NPC sales later). Ignores zero/negative so callers don't
+# need to pre-check; signal only fires when the value actually moves.
+func earn_gold(amount: int) -> void:
+	if amount <= 0:
+		return
+	gold += amount
+	gold_changed.emit(gold)
 
 
 # Per-tool energy cost lookup. Centralized here so FarmTile/MiningTile/
@@ -113,9 +127,12 @@ func is_starred(tool_id: String) -> bool:
 
 
 # Test helper — reset energy to full without going through normal flows.
-# Also clears tool_uses so forge-counter tests start from zero.
+# Also clears tool_uses so forge-counter tests start from zero, and zeros
+# gold so economy tests don't leak balance across runs.
 func reset() -> void:
 	max_energy = Tuning.energy_max
 	energy = max_energy
 	tool_uses.clear()
 	energy_changed.emit(energy, max_energy)
+	gold = 0
+	gold_changed.emit(gold)

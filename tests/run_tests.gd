@@ -40,6 +40,7 @@ func _ready() -> void:
 	_run_drop_tests()
 	_run_world_clock_tests()
 	_run_energy_tests()
+	_run_economy_tests()
 	_run_character_sheet_tests()
 	_run_forge_tool_use_tests()
 	_run_forge_recipe_tests()
@@ -1924,5 +1925,34 @@ func _run_forge_polish_tests() -> void:
 		hud.queue_free()
 		if idx < 0: return "BAG_BINDINGS should include pickaxe_iron"
 		if idx >= unlocked: return "pickaxe_iron binding sits in a locked slot (%d of %d unlocked)" % [idx, unlocked]
+		return ""
+	)
+
+
+# ── Economy tests (gold, sell loop) ──────────────────────────────────
+
+func _run_economy_tests() -> void:
+	print("[economy]")
+
+	_run("Stats.earn_gold credits and emits gold_changed", func():
+		var captured: Array[int] = []
+		var capture := func(v: int): captured.append(v)
+		Stats.gold_changed.connect(capture)
+		Stats.earn_gold(25)
+		Stats.gold_changed.disconnect(capture)
+		if Stats.gold != 25: return "expected gold=25, got %d" % Stats.gold
+		if captured != [25]: return "expected signal payload [25], got %s" % [captured]
+		return ""
+	)
+
+	_run("Stats.earn_gold ignores zero/negative amounts", func():
+		var captured: Array[int] = []
+		var capture := func(v: int): captured.append(v)
+		Stats.gold_changed.connect(capture)
+		Stats.earn_gold(0)
+		Stats.earn_gold(-5)
+		Stats.gold_changed.disconnect(capture)
+		if Stats.gold != 0: return "expected gold=0, got %d" % Stats.gold
+		if not captured.is_empty(): return "signal should not fire on zero/negative, got %s" % [captured]
 		return ""
 	)
