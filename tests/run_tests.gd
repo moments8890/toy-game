@@ -1255,6 +1255,19 @@ func _run_character_sheet_tests() -> void:
 		return ""
 	)
 
+	_run("CharacterSheet gold row updates when Stats.gold changes", func():
+		var sheet = CharacterSheetScene.instantiate()
+		add_child(sheet)
+		var gold_label: Label = sheet.get_node("Panel/VB/IdentityHB/IdentityVB/GoldRow/Value")
+		var initial: String = gold_label.text
+		Stats.earn_gold(42)
+		var after: String = gold_label.text
+		sheet.queue_free()
+		if initial != "0g": return "initial gold text: expected '0g', got '%s'" % initial
+		if after != "42g": return "post-earn gold text: expected '42g', got '%s'" % after
+		return ""
+	)
+
 
 # ── Forge tool-use counter + ⭐ derived flag (FORGE_DESIGN §2 Step 2) ──
 

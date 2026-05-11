@@ -4,15 +4,14 @@ extends Control
 # Hidden by default; opens on C / avatar-click / character-button, closes
 # on Esc / scrim-click / close button. No pause — world keeps ticking.
 #
-# v1 wires only energy (体力) to live data via Stats.energy_changed; level/
-# exp/gold/title/skills are stubbed for design-reference. When a backing
+# v1 wires energy (体力) and gold (金币) to live data via Stats signals;
+# level/exp/title/skills are stubbed for design-reference. When a backing
 # system lands, swap the corresponding stub read for the autoload read —
 # one line per row.
 
 const STUB_LEVEL := 1
 const STUB_EXP := 0
 const STUB_EXP_MAX := 100
-const STUB_GOLD := 0
 const STUB_NICKNAME := "—"
 const STUB_TITLE := "—"
 
@@ -49,6 +48,8 @@ func _ready() -> void:
 	_populate_skills()
 	Stats.energy_changed.connect(_on_energy_changed)
 	_on_energy_changed(Stats.energy, Stats.max_energy)
+	Stats.gold_changed.connect(_on_gold_changed)
+	_on_gold_changed(Stats.gold)
 	close_btn.pressed.connect(_on_close_pressed)
 	scrim.gui_input.connect(_on_scrim_input)
 
@@ -63,7 +64,6 @@ func _render_stubs() -> void:
 	exp_bar.max_value = float(STUB_EXP_MAX)
 	exp_bar.value = float(STUB_EXP)
 	exp_value.text = "%d/%d" % [STUB_EXP, STUB_EXP_MAX]
-	gold_value.text = "%dg" % STUB_GOLD
 	title_value.text = STUB_TITLE
 
 
@@ -79,6 +79,10 @@ func _on_energy_changed(value: int, max_value: int) -> void:
 	energy_bar.max_value = float(max_value)
 	energy_bar.value = float(value)
 	energy_value.text = "%d/%d" % [value, max_value]
+
+
+func _on_gold_changed(value: int) -> void:
+	gold_value.text = "%dg" % value
 
 
 func _on_close_pressed() -> void:
