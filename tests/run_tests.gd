@@ -2211,6 +2211,27 @@ func _run_inventory_tests() -> void:
 		return ""
 	)
 
+	_run("swap_slots moves selection when selected_index == from", func():
+		Inventory.add_item("rock", 1)  # lands in slot 5
+		Inventory.set_selection(5)
+		var events: Array = []
+		var capture := func(i: int, id: String): events.append([i, id])
+		Inventory.selection_changed.connect(capture)
+		Inventory.swap_slots(5, 6)
+		Inventory.selection_changed.disconnect(capture)
+		if Inventory.selected_index != 6: return "selection should follow to 6, got %d" % Inventory.selected_index
+		if events != [[6, "rock"]]: return "expected one emit [6, rock], got %s" % [events]
+		return ""
+	)
+
+	_run("swap_slots moves selection when selected_index == to", func():
+		Inventory.add_item("rock", 1)  # lands in slot 5
+		Inventory.set_selection(6)  # empty
+		Inventory.swap_slots(5, 6)
+		if Inventory.selected_index != 5: return "selection should follow to 5, got %d" % Inventory.selected_index
+		return ""
+	)
+
 
 # ── Economy tests (gold, sell loop) ──────────────────────────────────
 

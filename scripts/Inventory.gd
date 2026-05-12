@@ -150,6 +150,15 @@ func swap_slots(a: int, b: int) -> void:
 	sb.count = tmp_count
 	slot_changed.emit(a, sa.item_id, sa.count)
 	slot_changed.emit(b, sb.item_id, sb.count)
+	# Selection follows the item — if selected was either end of the
+	# swap, move it to the other end and re-emit selection_changed so
+	# subscribers (HUD, BagSlot) re-render.
+	if selected_index == a:
+		selected_index = b
+		selection_changed.emit(b, sb.item_id)
+	elif selected_index == b:
+		selected_index = a
+		selection_changed.emit(a, sa.item_id)
 
 
 # Sum count of `item_id` across all slots. Defensive — v1 only ever
