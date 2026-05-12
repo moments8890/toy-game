@@ -88,3 +88,32 @@ func reset() -> void:
 		s.item_id = ""
 		s.count = 0
 		slot_changed.emit(i, "", 0)
+
+
+# Remove up to `qty` from the slot at `i`. Returns actually removed
+# (clamped to slot.count). Empties the slot's item_id when count hits 0
+# so subsequent add_item calls land naturally. Emits slot_changed.
+func remove_from_slot(i: int, qty: int = 1) -> int:
+	if i < 0 or i >= SLOT_COUNT or qty <= 0:
+		return 0
+	var s: InventorySlot = slots[i]
+	if s.count <= 0:
+		return 0
+	var removed: int = min(qty, s.count)
+	s.count -= removed
+	if s.count == 0:
+		s.item_id = ""
+	slot_changed.emit(i, s.item_id, s.count)
+	return removed
+
+
+# Sum count of `item_id` across all slots. Defensive — v1 only ever
+# holds one stack per id, but stack_size could spill into a second slot.
+func count_of(item_id: String) -> int:
+	if item_id == "":
+		return 0
+	var total := 0
+	for s in slots:
+		if s.item_id == item_id:
+			total += s.count
+	return total

@@ -2051,6 +2051,52 @@ func _run_inventory_tests() -> void:
 		return ""
 	)
 
+	_run("Inventory.remove_from_slot subtracts and returns actual removed", func():
+		Inventory.reset()
+		Inventory.add_item("rock", 5)
+		var removed: int = Inventory.remove_from_slot(0, 2)
+		if removed != 2: return "expected 2 removed, got %d" % removed
+		if Inventory.slot_at(0).count != 3:
+			return "expected count=3 after remove, got %d" % Inventory.slot_at(0).count
+		return ""
+	)
+
+	_run("Inventory.remove_from_slot clamps when qty exceeds count", func():
+		Inventory.reset()
+		Inventory.add_item("rock", 2)
+		var removed: int = Inventory.remove_from_slot(0, 10)
+		if removed != 2: return "expected 2 removed (clamped), got %d" % removed
+		var s = Inventory.slot_at(0)
+		if s.item_id != "" or s.count != 0:
+			return "slot should be empty after full drain, got (%s, %d)" % [s.item_id, s.count]
+		return ""
+	)
+
+	_run("Inventory.remove_from_slot emits slot_changed", func():
+		Inventory.reset()
+		Inventory.add_item("rock", 3)
+		var events: Array = []
+		var capture := func(i: int, id: String, n: int): events.append([i, id, n])
+		Inventory.slot_changed.connect(capture)
+		Inventory.remove_from_slot(0, 1)
+		Inventory.slot_changed.disconnect(capture)
+		if events != [[0, "rock", 2]]:
+			return "wrong payload: %s" % [events]
+		return ""
+	)
+
+	_run("Inventory.count_of sums across slots holding that id", func():
+		Inventory.reset()
+		var def: ItemDef = ItemRegistry.get_def("rock")
+		var orig_size := def.stack_size
+		def.stack_size = 3
+		Inventory.add_item("rock", 7)  # spills: slot 0=3, slot 1=3, slot 2=1
+		def.stack_size = orig_size
+		var total: int = Inventory.count_of("rock")
+		if total != 7: return "expected total=7, got %d" % total
+		return ""
+	)
+
 
 # ── Economy tests (gold, sell loop) ──────────────────────────────────
 
