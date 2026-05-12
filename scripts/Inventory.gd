@@ -107,6 +107,26 @@ func remove_from_slot(i: int, qty: int = 1) -> int:
 	return removed
 
 
+# Exchange item_id+count between two slots. No-op if either side is
+# locked, if they're equal, or if either index is out of range.
+# Selection-follows-item logic lands in PR 2.
+func swap_slots(a: int, b: int) -> void:
+	if a == b:
+		return
+	if is_slot_locked(a) or is_slot_locked(b):
+		return
+	var sa: InventorySlot = slots[a]
+	var sb: InventorySlot = slots[b]
+	var tmp_id := sa.item_id
+	var tmp_count := sa.count
+	sa.item_id = sb.item_id
+	sa.count = sb.count
+	sb.item_id = tmp_id
+	sb.count = tmp_count
+	slot_changed.emit(a, sa.item_id, sa.count)
+	slot_changed.emit(b, sb.item_id, sb.count)
+
+
 # Sum count of `item_id` across all slots. Defensive — v1 only ever
 # holds one stack per id, but stack_size could spill into a second slot.
 func count_of(item_id: String) -> int:

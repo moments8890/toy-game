@@ -2097,6 +2097,45 @@ func _run_inventory_tests() -> void:
 		return ""
 	)
 
+	_run("Inventory.swap_slots exchanges both slots, emits both signals", func():
+		Inventory.reset()
+		Inventory.add_item("rock", 3)
+		Inventory.add_item("iron_ore", 2)
+		# slot 0 = (rock, 3); slot 1 = (iron_ore, 2)
+		var events: Array = []
+		var capture := func(i: int, id: String, n: int): events.append([i, id, n])
+		Inventory.slot_changed.connect(capture)
+		Inventory.swap_slots(0, 1)
+		Inventory.slot_changed.disconnect(capture)
+		var s0 = Inventory.slot_at(0)
+		var s1 = Inventory.slot_at(1)
+		if s0.item_id != "iron_ore" or s0.count != 2: return "slot 0 wrong: (%s, %d)" % [s0.item_id, s0.count]
+		if s1.item_id != "rock" or s1.count != 3: return "slot 1 wrong: (%s, %d)" % [s1.item_id, s1.count]
+		if events.size() != 2: return "expected 2 emits, got %d" % events.size()
+		return ""
+	)
+
+	_run("Inventory.swap_slots is no-op when either side locked", func():
+		Inventory.reset()
+		Inventory.add_item("rock", 1)
+		Inventory.swap_slots(0, 12)  # 12 is locked
+		var s0 = Inventory.slot_at(0)
+		if s0.item_id != "rock" or s0.count != 1: return "slot 0 should be unchanged"
+		return ""
+	)
+
+	_run("Inventory.swap_slots is no-op when from == to", func():
+		Inventory.reset()
+		Inventory.add_item("rock", 1)
+		var events: Array = []
+		var capture := func(i: int, id: String, n: int): events.append([i, id, n])
+		Inventory.slot_changed.connect(capture)
+		Inventory.swap_slots(0, 0)
+		Inventory.slot_changed.disconnect(capture)
+		if not events.is_empty(): return "no-op should not emit, got %s" % [events]
+		return ""
+	)
+
 
 # ── Economy tests (gold, sell loop) ──────────────────────────────────
 
