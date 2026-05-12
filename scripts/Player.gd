@@ -49,11 +49,6 @@ var current_pickaxe_tier: String = "pickaxe_stone"
 # Multiplayer-aware: every drop carries an owner_id; SP always uses 0.
 # When MP returns, this gets set per-player at join time.
 var player_id: int = 0
-# Unified inventory bag — every item type credited via Drop.pickup() lands
-# here. Per DROP_SYSTEM.md §2: keys are item ids ("rock", "iron_ore",
-# "copper_ore", "crop", future "wood" etc.); values are stack counts.
-# Replaces the old per-system `ore` dict + `harvested` int.
-var inventory: Dictionary = {}
 # World position of the active swing's target. Set when _swing_tool starts,
 # read by Main.gd's reticle so the highlight tracks the exact cell the
 # strike will hit (whether faced or clicked). Only meaningful while
@@ -63,54 +58,47 @@ var action_target_pos: Vector2 = Vector2.ZERO
 var _eat_held := false
 
 signal tool_changed(tool_id: String)
-# Fired on every inventory mutation (pickup credit). HUD listens once
-# and routes per item id to the right label.
-signal inventory_changed(item_id: String, count: int)
 
 
 func _ready() -> void:
 	add_to_group("player")
 	_apply_tool_texture()
 	tool_changed.emit(current_tool)
-	# Pre-emit zero counts for the items the HUD displays so the labels
-	# render correct on first frame instead of empty.
-	for item_id in ["rock", "iron_ore", "copper_ore", "crop"]:
-		inventory[item_id] = 0
-		inventory_changed.emit(item_id, 0)
 	_update_facing_marker()
 
 
-# Add to the unified inventory and broadcast the change. Drop.pickup()
-# routes here. Producers do NOT call this directly anymore — they
-# `DropSystem.spawn(item_id, world_pos, player_id)` and let pickup
-# do the credit on the player's terms.
-func add_to_inventory(item_id: String, quantity: int = 1) -> void:
-	inventory[item_id] = inventory.get(item_id, 0) + quantity
-	inventory_changed.emit(item_id, inventory[item_id])
-	# Route to the right colored log channel based on the item's category.
-	var msg := "+%d %s (%d)" % [quantity, item_id, inventory[item_id]]
+# Pass-through to Inventory.add_item. Returns the bool so Drop.gd can
+# decide whether to despawn or leave the drop on the ground for retry.
+# Logging stays here (it knows the item category for routing to ore/crop
+# log channels) but the data write goes to Inventory.
+func add_to_inventory(item_id: String, quantity: int = 1) -> bool:
+	var ok: bool = Inventory.add_item(item_id, quantity)
+	if not ok:
+		return false
+	var msg := "+%d %s (%d)" % [quantity, item_id, Inventory.count_of(item_id)]
 	var def: ItemDef = ItemRegistry.get_def(item_id)
 	var cat: String = def.category if def != null else ""
 	match cat:
 		"ore":  Log.ore(msg)
 		"crop": Log.crop(msg)
 		_:      Log.system(msg)
+	return true
 
 
 # Consume one food item from inventory and gain its food_energy. Picks
-# the first key whose ItemDef.food_energy > 0. Returns true if something
-# was eaten. Used by hotkey + HUD Use button — both call this same path
-# so test coverage on one covers both.
+# the first slot whose ItemDef.food_energy > 0. Returns true if something
+# was eaten. PR 2 changes this to "eat the SELECTED slot if food"; in
+# PR 1 it still picks the first food anywhere in the bag.
 func eat_one_food() -> bool:
-	for item_id in inventory.keys():
-		if inventory[item_id] <= 0:
+	for i in Inventory.UNLOCKED:
+		var s = Inventory.slot_at(i)
+		if s.item_id == "" or s.count <= 0:
 			continue
-		var def: ItemDef = ItemRegistry.get_def(item_id)
+		var def: ItemDef = ItemRegistry.get_def(s.item_id)
 		if def == null or def.food_energy <= 0:
 			continue
-		inventory[item_id] -= 1
+		Inventory.remove_from_slot(i, 1)
 		Stats.gain(def.food_energy)
-		inventory_changed.emit(item_id, inventory[item_id])
 		Log.system("ate %s (+%d energy → %d/%d)" % [def.display_name, def.food_energy, Stats.energy, Stats.max_energy])
 		return true
 	return false

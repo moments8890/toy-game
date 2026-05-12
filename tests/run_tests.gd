@@ -489,13 +489,14 @@ func _run_mining_tests() -> void:
 
 # Lightweight stand-in for Player — implements the duck-typed surface
 # Drop.gd uses (`player_id`, `add_to_inventory`, "player" group).
+# add_to_inventory pass-throughs to the Inventory autoload so Drop pickup
+# tests can assert via `Inventory.count_of(...)`. Mirrors the real Player.
 class FakePlayer:
 	extends Node2D
 	var player_id: int = 0
-	var inventory: Dictionary = {}
 	func _init() -> void: add_to_group("player")
-	func add_to_inventory(item_id: String, qty: int = 1) -> void:
-		inventory[item_id] = inventory.get(item_id, 0) + qty
+	func add_to_inventory(item_id: String, qty: int = 1) -> bool:
+		return Inventory.add_item(item_id, qty)
 
 
 func _new_player(id: int = 0) -> FakePlayer:
@@ -552,7 +553,7 @@ func _run_drop_tests() -> void:
 		var p = _new_player(0)
 		var d: Drop = DropSystem.spawn("rock", Vector2(0, 0), 0)
 		d._on_body_entered(p)
-		var count: int = p.inventory.get("rock", 0)
+		var count: int = Inventory.count_of("rock")
 		var queued_free: bool = d.is_queued_for_deletion()
 		p.queue_free()
 		if count != 1: return "expected inventory['rock']=1, got %d" % count
@@ -564,7 +565,7 @@ func _run_drop_tests() -> void:
 		var p = _new_player(99)        # different from drop's owner
 		var d: Drop = DropSystem.spawn("rock", Vector2(0, 0), 0)
 		d._on_body_entered(p)
-		var count: int = p.inventory.get("rock", 0)
+		var count: int = Inventory.count_of("rock")
 		var queued_free: bool = d.is_queued_for_deletion()
 		p.queue_free()
 		d.queue_free()
@@ -577,7 +578,7 @@ func _run_drop_tests() -> void:
 		var p = _new_player(7)
 		var d: Drop = DropSystem.spawn("iron_ore", Vector2(0, 0), 7)
 		d._on_body_entered(p)
-		var count: int = p.inventory.get("iron_ore", 0)
+		var count: int = Inventory.count_of("iron_ore")
 		p.queue_free()
 		if count != 1: return "MP-style owner-matched pickup failed: count=%d" % count
 		return ""
@@ -665,7 +666,7 @@ func _run_drop_tests() -> void:
 		for d in get_tree().get_nodes_in_group("drop"):
 			d.spawn_time_ms -= 200  # well past 0.05s lifetime
 			d._process(0.0)
-		var inv_count: int = p.inventory.get("crop", 0)
+		var inv_count: int = Inventory.count_of("crop")
 		var any_alive: bool = false
 		for d in get_tree().get_nodes_in_group("drop"):
 			if not d.is_queued_for_deletion(): any_alive = true
@@ -691,7 +692,7 @@ func _run_drop_tests() -> void:
 		# fake player. (Walk-over auto-pickup uses the same path.)
 		for d in get_tree().get_nodes_in_group("drop"):
 			d._on_body_entered(p)
-		var inv_count: int = p.inventory.get("crop", 0)
+		var inv_count: int = Inventory.count_of("crop")
 		Tuning.restore(snap)
 		p.queue_free()
 		t.queue_free()
@@ -951,11 +952,11 @@ func _run_energy_tests() -> void:
 
 	_run("Player.eat_one_food consumes a food item and gains energy", func():
 		var p = _new_real_player(0)
-		p.inventory["crop"] = 2
+		Inventory.add_item("crop", 2)
 		Stats.energy = 50
 		var ok: bool = p.eat_one_food()
 		var post_energy := Stats.energy
-		var post_count: int = p.inventory.get("crop", 0)
+		var post_count: int = Inventory.count_of("crop")
 		p.queue_free()
 		if not ok: return "eat_one_food returned false but inventory had food"
 		if post_count != 1: return "expected crop=1 after eating, got %d" % post_count
@@ -968,10 +969,9 @@ func _run_energy_tests() -> void:
 
 	_run("Player.eat_one_food returns false when no food in inventory", func():
 		var p = _new_real_player(0)
-		# Player._ready pre-emits zero-counts for rock/iron/copper/crop;
-		# clear those so the food-presence check sees an empty bag.
-		p.inventory.clear()
-		p.inventory["rock"] = 5
+		# _run already reset Inventory to seeded defaults (slots 0-4 = tools,
+		# no crop). Tools have food_energy=0 so eat_one_food returns false.
+		Inventory.add_item("rock", 5)
 		Stats.energy = 30
 		var ok: bool = p.eat_one_food()
 		var post_energy := Stats.energy
@@ -986,8 +986,7 @@ func _run_energy_tests() -> void:
 	# signal-wiring / ordering bugs unit tests above don't surface.
 	_run("drain → too-tired → eat → recover → swing again", func():
 		var p = _new_real_player(0)
-		p.inventory.clear()
-		p.inventory["crop"] = 1  # one bite in pocket
+		Inventory.add_item("crop", 1)  # one bite in pocket
 		# Cap energy at exactly the cost of one shovel so the second swing
 		# blocks deterministically. Reset() inside _run already brought
 		# us to 100/100; clamp down to 1 here.
@@ -1008,7 +1007,7 @@ func _run_energy_tests() -> void:
 
 		var ate: bool = p.eat_one_food()
 		var energy_after_eat: int = Stats.energy
-		var crop_after_eat: int = p.inventory.get("crop", 0)
+		var crop_after_eat: int = Inventory.count_of("crop")
 
 		# After eating, energy should cover at least one more shovel swing.
 		var third: bool = ToolAction.try_use(p, "shovel", t2)
@@ -1475,8 +1474,8 @@ func _run_forge_recipe_tests() -> void:
 	# try_craft can succeed. Caller is responsible for freeing the player.
 	var stage_ready_player := func() -> Node2D:
 		var p = _new_real_player(0)
-		p.inventory["rock"] = 5
-		p.inventory["iron_ore"] = 5
+		Inventory.add_item("rock", 5)
+		Inventory.add_item("iron_ore", 5)
 		Stats.tool_uses["pickaxe_stone"] = Tuning.forge_star_threshold_pickaxe_stone
 		Stats.energy = 100
 		return p
@@ -1524,13 +1523,13 @@ func _run_forge_recipe_tests() -> void:
 
 	_run("try_craft fails when pickaxe_stone not ⭐ — no mutation", func():
 		var p = _new_real_player(0)
-		p.inventory["rock"] = 5
-		p.inventory["iron_ore"] = 5
+		Inventory.add_item("rock", 5)
+		Inventory.add_item("iron_ore", 5)
 		Stats.energy = 100
 		# tool_uses["pickaxe_stone"] left at 0 — not starred.
-		var rock_before: int = p.inventory["rock"]
+		var rock_before: int = Inventory.count_of("rock")
 		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
-		var rock_after: int = p.inventory["rock"]
+		var rock_after: int = Inventory.count_of("rock")
 		var tier_after: String = p.current_pickaxe_tier
 		p.queue_free()
 		if ok: return "try_craft should fail when stone pickaxe not ⭐"
@@ -1541,14 +1540,14 @@ func _run_forge_recipe_tests() -> void:
 
 	_run("try_craft fails when energy < cost — no mutation", func():
 		var p = _new_real_player(0)
-		p.inventory["rock"] = 5
-		p.inventory["iron_ore"] = 5
+		Inventory.add_item("rock", 5)
+		Inventory.add_item("iron_ore", 5)
 		Stats.tool_uses["pickaxe_stone"] = Tuning.forge_star_threshold_pickaxe_stone
 		var recipe: Dictionary = Recipes.get_recipe("pickaxe_iron")
 		Stats.energy = recipe["energy_cost"] - 1  # one shy
-		var rock_before: int = p.inventory["rock"]
+		var rock_before: int = Inventory.count_of("rock")
 		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
-		var rock_after: int = p.inventory["rock"]
+		var rock_after: int = Inventory.count_of("rock")
 		var energy_after := Stats.energy
 		p.queue_free()
 		if ok: return "try_craft should fail when too tired"
@@ -1559,11 +1558,11 @@ func _run_forge_recipe_tests() -> void:
 
 	_run("try_craft success consumes materials by recipe amounts", func():
 		var p: Node2D = stage_ready_player.call()
-		var rock_before: int = p.inventory["rock"]
-		var iron_before: int = p.inventory["iron_ore"]
+		var rock_before: int = Inventory.count_of("rock")
+		var iron_before: int = Inventory.count_of("iron_ore")
 		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
-		var rock_after: int = p.inventory["rock"]
-		var iron_after: int = p.inventory["iron_ore"]
+		var rock_after: int = Inventory.count_of("rock")
+		var iron_after: int = Inventory.count_of("iron_ore")
 		p.queue_free()
 		if not ok: return "try_craft should succeed with full stage"
 		if rock_after != rock_before - 3:
@@ -1802,8 +1801,8 @@ func _run_forge_ui_tests() -> void:
 		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
 		add_child(ui)
 		var p = _new_real_player(0)
-		p.inventory["rock"] = 5
-		p.inventory["iron_ore"] = 5
+		Inventory.add_item("rock", 5)
+		Inventory.add_item("iron_ore", 5)
 		Stats.tool_uses["pickaxe_stone"] = Tuning.forge_star_threshold_pickaxe_stone
 		Stats.energy = 100
 		ui.open(p)
@@ -1927,13 +1926,13 @@ func _run_forge_polish_tests() -> void:
 
 	_run("try_craft success adds the output to player.inventory", func():
 		var p = _new_real_player(0)
-		p.inventory["rock"] = 5
-		p.inventory["iron_ore"] = 5
+		Inventory.add_item("rock", 5)
+		Inventory.add_item("iron_ore", 5)
 		Stats.tool_uses["pickaxe_stone"] = Tuning.forge_star_threshold_pickaxe_stone
 		Stats.energy = 100
-		var before: int = int(p.inventory.get("pickaxe_iron", 0))
+		var before: int = Inventory.count_of("pickaxe_iron")
 		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
-		var after: int = int(p.inventory.get("pickaxe_iron", 0))
+		var after: int = Inventory.count_of("pickaxe_iron")
 		p.queue_free()
 		if not ok: return "try_craft should succeed"
 		if after != before + 1:
