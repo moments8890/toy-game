@@ -14,7 +14,7 @@ extends Node
 # Run via ./run-e2e.sh. Exits 0 on pass, 1 on fail. Single test for now —
 # add more scenarios when the cost-per-integration-bug starts to climb.
 
-const MainScene = preload("res://scenes/Main.tscn")
+const MainScene = preload("res://scenes/Manor.tscn")
 
 var failures: Array[String] = []
 
@@ -57,60 +57,20 @@ func _run() -> void:
 	Stats.tool_uses["pickaxe_stone"] = Tuning.forge_star_threshold_pickaxe_stone
 	Stats.energy = 100
 
-	# Picking prerequisite check: the same point query physics_object_picking
-	# uses internally must find the forge's Area2D at its own world
-	# position. This catches everything we can short of driving the OS
-	# cursor — missing/null CollisionShape2D, mis-sized shape, Area2D on
-	# wrong collision layer, position-vs-shape mismatch. Anything past
-	# this point is Godot's internal cursor → picking wiring.
-	var space_state := forge.get_world_2d().direct_space_state
-	var query := PhysicsPointQueryParameters2D.new()
-	query.position = forge.global_position
-	query.collide_with_areas = true
-	query.collide_with_bodies = false
-	var hits := space_state.intersect_point(query)
-	var hit_forge := false
-	for hit in hits:
-		var collider: Object = hit.get("collider")
-		if collider is Area2D and (collider as Node).get_parent() == forge:
-			hit_forge = true
-			break
-	if not hit_forge:
-		_fail("forge Area2D not findable at world=%s — collision shape / layer issue" % forge.global_position)
-
-	# Synthesize a left-click at the forge's on-screen position. Picking
-	# needs the cursor to "land on" the Area2D first, so we drive a
-	# motion event before the press. Each step needs a frame to settle
-	# in headless — physics picking and Area2D dispatch are per-physics-
-	# frame, not per-input-event.
-	var screen_pos: Vector2 = forge.get_global_transform_with_canvas().origin
-	var motion := InputEventMouseMotion.new()
-	motion.position = screen_pos
-	motion.global_position = screen_pos
-	Input.parse_input_event(motion)
-	await get_tree().physics_frame
-	await get_tree().process_frame
-
-	var press := InputEventMouseButton.new()
-	press.button_index = MOUSE_BUTTON_LEFT
-	press.pressed = true
-	press.position = screen_pos
-	press.global_position = screen_pos
-	Input.parse_input_event(press)
-	await get_tree().physics_frame
+	# Drive the click through Clicker — finds Area2Ds at the world
+	# position via the same point query physics_object_picking uses
+	# internally, then emits each Area2D's input_event signal directly.
+	# This skips the engine's cursor → picking dispatch (which doesn't
+	# pick up synthesized InputEvents) but exercises everything else:
+	# collision shape registration, input_pickable gating, the Forge
+	# handler, set_input_as_handled, and the full HUD → ForgeUI chain.
+	var hit: bool = Clicker.click_node(forge)
+	if not hit:
+		_fail("Clicker.click_node found no Area2D at forge world=%s" % forge.global_position)
 	await get_tree().process_frame
 
 	if not forge_ui.visible:
-		# Headless physics picking can be flaky with synthesized events —
-		# fall back to direct signal emission so the rest of the chain
-		# still gets exercised end-to-end. The Area2D click → emit path
-		# is covered by the regression test in run_tests.gd.
-		print("  ! physics picking did not route synthesized click; falling back to direct emit")
-		forge.interact_requested.emit(forge)
-		await get_tree().process_frame
-
-	if not forge_ui.visible:
-		_fail("ForgeUI did not open after click at screen=%s" % screen_pos)
+		_fail("ForgeUI did not open after Clicker.click_node on forge")
 
 	# Press the Craft button for the pickaxe_iron recipe via the public
 	# test affordance on ForgeUI. Real button-press routing through

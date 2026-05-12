@@ -13,8 +13,8 @@ const RAIN_MAX_OPACITY := 0.22
 # zoom (2x), GroundLayer paint area, and the cell-grid overlay are all
 # derived from these constants — change them here to resize the world.
 # 25 cols * 32 px * zoom 2 = 1600 wide; 14 rows * 32 px * zoom 2 = 896 tall.
-const MAP_COLS := 25
-const MAP_ROWS := 14
+const MAP_COLS := 50
+const MAP_ROWS := 29
 const TILE_SIZE := 32
 const GRID_COLOR := Color(0, 0, 0, 0.35)
 
@@ -77,9 +77,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _paint_ground() -> void:
-	var ground: TileMapLayer = $GroundLayer
+	# Auto-paint the legacy Main.tscn graybox ground. Manor.tscn names its
+	# ground layer "Ground" (hand-painted in the editor); we skip it so the
+	# user's tiles aren't overwritten. Tolerating both names keeps one
+	# Main.gd script shared between the two scenes.
+	var ground: TileMapLayer = get_node_or_null("GroundLayer") as TileMapLayer
 	if ground == null:
 		return
+	if not ground.get_used_cells().is_empty():
+		return  # already painted (e.g. by hand in editor) — don't overwrite
 	for y in MAP_ROWS:
 		for x in MAP_COLS:
 			var atlas := Vector2i(posmod(x, GROUND_PERIOD), posmod(y, GROUND_PERIOD))
@@ -152,7 +158,8 @@ func _update_reticle() -> void:
 
 	# Pickaxe targets mining-vein terrain; other tools target farm tiles.
 	# Highlight only the cell that the current tool can actually act on.
-	if player.current_tool == "pickaxe":
+	# Tier-aware: any "pickaxe_*" id dispatches to mining (FORGE_DESIGN §2.5).
+	if player.current_tool.begins_with("pickaxe"):
 		var field := get_tree().get_first_node_in_group("mining_field")
 		var mining_tile = field.tile_at(target) if field != null else null
 		var actionable: bool = mining_tile != null and mining_tile.has_method("can_use_tool") and mining_tile.can_use_tool(player.current_tool)
