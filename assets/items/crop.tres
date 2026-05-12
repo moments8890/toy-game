@@ -12,3 +12,4 @@ category = "crop"
 stack_size = 999
 sell_price = 5
 food_energy = 8
+description = "A freshly harvested crop. Eat for energy or sell for coin."

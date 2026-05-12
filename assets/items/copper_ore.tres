@@ -11,3 +11,4 @@ sprite = ExtResource("2")
 category = "ore"
 stack_size = 999
 sell_price = 12
+description = "Soft copper ore. Sells well; future recipes will need it."

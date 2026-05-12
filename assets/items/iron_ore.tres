@@ -11,3 +11,4 @@ sprite = ExtResource("2")
 category = "ore"
 stack_size = 999
 sell_price = 8
+description = "Raw iron ore. Forge with rocks to upgrade a stone pickaxe."
