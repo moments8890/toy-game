@@ -47,6 +47,9 @@ func _ready() -> void:
 	_run_forge_entity_tests()
 	_run_forge_ui_tests()
 	_run_forge_polish_tests()
+	_run_manor_mining_tests()
+	_run_manor_farm_tile_swap_tests()
+	_run_tool_action_tests()
 
 	print()
 	print("=" .repeat(50))
@@ -885,7 +888,7 @@ func _run_energy_tests() -> void:
 	_run("FarmTile.use_tool no-ops + drops nothing when too tired", func():
 		Stats.energy = 0
 		var t = _new_tile()
-		var ok = t.use_tool("shovel")
+		var ok = ToolAction.try_use(null, "shovel", t)
 		var after_state = t.state
 		t.queue_free()
 		if ok: return "use_tool should fail at 0 energy"
@@ -897,7 +900,7 @@ func _run_energy_tests() -> void:
 		Stats.energy = 0
 		var t = _new_tile()
 		t.state = FarmTileGd.State.READY
-		var ok = t.use_tool("sickle", 0)
+		var ok = ToolAction.try_use(null, "sickle", t)
 		var pre_drops: int = get_tree().get_nodes_in_group("drop").size()
 		var after_state = t.state
 		t.queue_free()
@@ -911,7 +914,7 @@ func _run_energy_tests() -> void:
 		Stats.energy = 0
 		var f = _new_field()
 		var t = f.tiles[0][0]
-		var ok = t.use_tool("pickaxe_stone", 0)
+		var ok = ToolAction.try_use(null, "pickaxe_stone", t)
 		var drops: int = get_tree().get_nodes_in_group("drop").size()
 		f.queue_free()
 		if ok: return "pickaxe should fail at 0 energy"
@@ -922,7 +925,7 @@ func _run_energy_tests() -> void:
 	_run("FarmTile.use_tool spends energy on success", func():
 		Stats.energy = 100
 		var t = _new_tile()
-		t.use_tool("shovel")
+		ToolAction.try_use(null, "shovel", t)
 		var post := Stats.energy
 		t.queue_free()
 		var expected := 100 - Tuning.energy_cost_shovel
@@ -935,7 +938,7 @@ func _run_energy_tests() -> void:
 		Stats.energy = 100
 		var f = _new_field()
 		var t = f.tiles[0][0]
-		t.use_tool("pickaxe_stone", 0)
+		ToolAction.try_use(null, "pickaxe_stone", t)
 		var post := Stats.energy
 		f.queue_free()
 		var expected := 100 - Tuning.energy_cost_pickaxe
@@ -990,14 +993,14 @@ func _run_energy_tests() -> void:
 		Stats.energy = Tuning.energy_cost_shovel
 
 		var t1 = _new_tile()
-		var first: bool = t1.use_tool("shovel", 0)
+		var first: bool = ToolAction.try_use(p, "shovel", t1)
 		var energy_after_first: int = Stats.energy
 		var state_after_first = t1.state
 
 		# Need a fresh tile because the first one is now in HOLE state and
 		# shovel on HOLE no-ops (would mask the energy gate).
 		var t2 = _new_tile()
-		var blocked: bool = t2.use_tool("shovel", 0)
+		var blocked: bool = ToolAction.try_use(p, "shovel", t2)
 		var energy_after_blocked: int = Stats.energy
 		var state_blocked = t2.state
 
@@ -1006,7 +1009,7 @@ func _run_energy_tests() -> void:
 		var crop_after_eat: int = p.inventory.get("crop", 0)
 
 		# After eating, energy should cover at least one more shovel swing.
-		var third: bool = t2.use_tool("shovel", 0)
+		var third: bool = ToolAction.try_use(p, "shovel", t2)
 		var energy_after_third: int = Stats.energy
 		var state_after_third = t2.state
 
@@ -1691,6 +1694,12 @@ func _run_forge_entity_tests() -> void:
 		return ""
 	)
 
+	_run("Clicker.click_world returns false when no Area2D is at the position", func():
+		var hit: bool = Clicker.click_world(Vector2(99999, 99999))
+		if hit: return "Clicker should miss in empty space"
+		return ""
+	)
+
 	_run("Forge ignores right-click and mouse-release events", func():
 		var forge = preload("res://scenes/Forge.tscn").instantiate()
 		add_child(forge)
@@ -1983,3 +1992,513 @@ func _run_economy_tests() -> void:
 		return ""
 	)
 
+
+# ── ManorMining tile-based mining replacement (MINING_DESIGN §2) ──
+
+func _run_manor_mining_tests() -> void:
+	print()
+	print("[manor mining]")
+
+	# Build a fresh ManorMining + MiningTiles layer pair without booting
+	# the whole Manor scene — keeps tests fast and isolated from farm/
+	# forge state. Caller is responsible for queue_free'ing the root.
+	var make_field := func() -> Node2D:
+		var root := Node2D.new()
+		add_child(root)
+		var layer := TileMapLayer.new()
+		layer.name = "MiningTiles"
+		layer.tile_set = load("res://assets/craftland/craftland_tileset.tres")
+		root.add_child(layer)
+		var field: Node2D = Node2D.new()
+		field.name = "Mining"
+		field.set_script(load("res://scripts/ManorMining.gd"))
+		field.mining_tiles_path = ^"../MiningTiles"
+		root.add_child(field)
+		return root
+
+	_run("ManorMining joins the 'mining_field' group", func():
+		var root: Node2D = make_field.call()
+		var field: Node2D = root.get_node("Mining")
+		var in_group: bool = field.is_in_group("mining_field")
+		root.queue_free()
+		if not in_group: return "Mining should add itself to the 'mining_field' group"
+		return ""
+	)
+
+	_run("ManorMining auto-seeds a default vein when MiningTiles is empty", func():
+		var root: Node2D = make_field.call()
+		var layer: TileMapLayer = root.get_node("MiningTiles")
+		var seeded_count: int = layer.get_used_cells().size()
+		root.queue_free()
+		# Default region is 5x4 = 20 cells per ManorMining.DEFAULT_REGION_CELLS.
+		if seeded_count != 20:
+			return "expected 20 cells seeded, got %d" % seeded_count
+		return ""
+	)
+
+	_run("ManorMining.tile_at returns a handle on a mineable cell and null elsewhere", func():
+		var root: Node2D = make_field.call()
+		var field: Node2D = root.get_node("Mining")
+		# Default vein origin is cell (35, 10) per the script — center of
+		# that 5x4 block is roughly (37, 11) → world (1184, 352).
+		var inside_cell: Vector2 = Vector2(35 * 32 + 8, 10 * 32 + 8)
+		var outside_cell: Vector2 = Vector2(0, 0)
+		var inside_handle = field.tile_at(inside_cell)
+		var outside_handle = field.tile_at(outside_cell)
+		root.queue_free()
+		if inside_handle == null: return "tile_at should return a handle inside the vein"
+		if outside_handle != null: return "tile_at should return null outside the vein"
+		return ""
+	)
+
+	_run("ManorMining.MiningCell.can_use_tool accepts pickaxe ids, rejects others", func():
+		var root: Node2D = make_field.call()
+		var field: Node2D = root.get_node("Mining")
+		var handle = field.tile_at(Vector2(35 * 32 + 8, 10 * 32 + 8))
+		var stone: bool = handle.can_use_tool("pickaxe_stone")
+		var iron: bool = handle.can_use_tool("pickaxe_iron")
+		var shovel: bool = handle.can_use_tool("shovel")
+		root.queue_free()
+		if not stone: return "pickaxe_stone should be accepted"
+		if not iron: return "pickaxe_iron should be accepted"
+		if shovel: return "shovel should be rejected on mining tile"
+		return ""
+	)
+
+	_run("ManorMining via ToolAction spends pickaxe energy and spawns a drop", func():
+		Stats.energy = 100
+		var root: Node2D = make_field.call()
+		var field: Node2D = root.get_node("Mining")
+		var handle = field.tile_at(Vector2(35 * 32 + 8, 10 * 32 + 8))
+		var ok: bool = ToolAction.try_use(null, "pickaxe_stone", handle)
+		var post_energy := Stats.energy
+		var drops: int = get_tree().get_nodes_in_group("drop").size()
+		root.queue_free()
+		if not ok: return "ToolAction.try_use should succeed with full energy on a mineable cell"
+		if post_energy != 100 - Tuning.energy_cost_pickaxe:
+			return "expected %d energy after swing, got %d" % [100 - Tuning.energy_cost_pickaxe, post_energy]
+		if drops != 1: return "expected 1 drop spawned, got %d" % drops
+		return ""
+	)
+
+	_run("ManorMining via ToolAction no-ops at zero energy (no drop, no mutation)", func():
+		Stats.energy = 0
+		var root: Node2D = make_field.call()
+		var field: Node2D = root.get_node("Mining")
+		var handle = field.tile_at(Vector2(35 * 32 + 8, 10 * 32 + 8))
+		var ok: bool = ToolAction.try_use(null, "pickaxe_stone", handle)
+		var drops: int = get_tree().get_nodes_in_group("drop").size()
+		root.queue_free()
+		if ok: return "ToolAction.try_use should fail at zero energy"
+		if drops != 0: return "expected 0 drops at zero energy, got %d" % drops
+		return ""
+	)
+
+	_run("ManorMining.roll_drop only returns ids from DROP_TABLE", func():
+		var root: Node2D = make_field.call()
+		var field: Node2D = root.get_node("Mining")
+		field.rng.seed = 12345
+		var seen := {}
+		for i in 200:
+			seen[field.roll_drop()] = true
+		root.queue_free()
+		for key in seen:
+			if not (key in ["rock", "iron_ore", "copper_ore"]):
+				return "unexpected drop id from roll_drop: %s" % key
+		return ""
+	)
+
+
+# ── ManorFarm tile-swap visuals (FARMING_DESIGN: shovel/water repaint) ─
+
+func _run_manor_farm_tile_swap_tests() -> void:
+	print()
+	print("[manor farm tile swap]")
+
+	# Build a fresh ManorFarm with FarmTiles (5x5 dirt patch at (0,0)..(4,4))
+	# + TilledOverlay (where farm_dirt / farm_dirt_wet get painted) +
+	# Decorations layers. Only the 3x3 interior (cells (1,1)..(3,3)) passes
+	# the "all 4 cardinal neighbors are dirt" gate; the outer ring is a
+	# transition zone the shovel must reject.
+	const DIRT_ATLAS := Vector2i(25, 10)
+	const TARGET_CELL := Vector2i(2, 2)  # center of the 5x5 patch
+	var make_farm := func() -> Node2D:
+		# Stats is an autoload — reset energy so cross-test depletion doesn't
+		# silently break the can_use_tool / try_spend_for path.
+		Stats.energy = 100
+		var ts: TileSet = load("res://assets/craftland/craftland_tileset.tres")
+		var root := Node2D.new()
+		add_child(root)
+		var farm_tiles := TileMapLayer.new()
+		farm_tiles.name = "FarmTiles"
+		farm_tiles.tile_set = ts
+		for x in 5:
+			for y in 5:
+				farm_tiles.set_cell(Vector2i(x, y), 3, DIRT_ATLAS)
+		root.add_child(farm_tiles)
+		var tilled := TileMapLayer.new()
+		tilled.name = "TilledOverlay"
+		tilled.tile_set = ts
+		root.add_child(tilled)
+		var decorations := TileMapLayer.new()
+		decorations.name = "Decorations"
+		decorations.tile_set = ts
+		root.add_child(decorations)
+		var farm: Node2D = Node2D.new()
+		farm.name = "Farm"
+		farm.set_script(load("res://scripts/ManorFarm.gd"))
+		farm.farm_tiles_path = ^"../FarmTiles"
+		farm.tilled_overlay_path = ^"../TilledOverlay"
+		farm.decorations_path = ^"../Decorations"
+		root.add_child(farm)
+		return root
+
+	_run("ManorFarm.shovel paints TilledOverlay with farm_dirt and preserves FarmTiles dirt", func():
+		var root: Node2D = make_farm.call()
+		var farm: Node2D = root.get_node("Farm")
+		var farm_tiles: TileMapLayer = root.get_node("FarmTiles")
+		var overlay: TileMapLayer = root.get_node("TilledOverlay")
+		var cell := TARGET_CELL
+		var ok: bool = farm.use_tool(cell, "shovel", 0)
+		var ov_data: TileData = overlay.get_cell_tile_data(cell)
+		var ft_data: TileData = farm_tiles.get_cell_tile_data(cell)
+		var ov_ts := ov_data.terrain_set if ov_data != null else -99
+		var ov_t := ov_data.terrain if ov_data != null else -99
+		var ft_ts := ft_data.terrain_set if ft_data != null else -99
+		var ft_t := ft_data.terrain if ft_data != null else -99
+		root.queue_free()
+		if not ok: return "shovel should succeed on empty farmable cell"
+		if ov_ts != 1 or ov_t != 0: return "expected TilledOverlay = farm_dirt (1, 0), got (%d, %d)" % [ov_ts, ov_t]
+		if ft_ts != 0 or ft_t != 6: return "FarmTiles dirt must be preserved (0, 6), got (%d, %d)" % [ft_ts, ft_t]
+		return ""
+	)
+
+	_run("ManorFarm.water on seeded paints TilledOverlay = farm_dirt_wet", func():
+		var root: Node2D = make_farm.call()
+		var farm: Node2D = root.get_node("Farm")
+		var farm_tiles: TileMapLayer = root.get_node("FarmTiles")
+		var overlay: TileMapLayer = root.get_node("TilledOverlay")
+		var cell := TARGET_CELL
+		farm.use_tool(cell, "shovel", 0)
+		farm.use_tool(cell, "seed", 0)
+		farm.use_tool(cell, "water", 0)
+		var ov_data: TileData = overlay.get_cell_tile_data(cell)
+		var ft_data: TileData = farm_tiles.get_cell_tile_data(cell)
+		var ov_ts := ov_data.terrain_set if ov_data != null else -99
+		var ov_t := ov_data.terrain if ov_data != null else -99
+		var ft_ts := ft_data.terrain_set if ft_data != null else -99
+		var ft_t := ft_data.terrain if ft_data != null else -99
+		root.queue_free()
+		if ov_ts != 1 or ov_t != 1: return "expected TilledOverlay = farm_dirt_wet (1, 1), got (%d, %d)" % [ov_ts, ov_t]
+		if ft_ts != 0 or ft_t != 6: return "FarmTiles dirt must be preserved across water, got (%d, %d)" % [ft_ts, ft_t]
+		return ""
+	)
+
+	_run("ManorFarm TilledOverlay reverts to farm_dirt after wetness expires", func():
+		var root: Node2D = make_farm.call()
+		var farm: Node2D = root.get_node("Farm")
+		var overlay: TileMapLayer = root.get_node("TilledOverlay")
+		var cell := TARGET_CELL
+		farm.use_tool(cell, "shovel", 0)
+		farm.use_tool(cell, "seed", 0)
+		farm.use_tool(cell, "water", 0)
+		var elapsed := 0.0
+		var step := 0.5
+		while elapsed <= Tuning.farm_wet_duration + 0.5:
+			farm._process(step)
+			elapsed += step
+		var data: TileData = overlay.get_cell_tile_data(cell)
+		var ts := data.terrain_set if data != null else -99
+		var t := data.terrain if data != null else -99
+		root.queue_free()
+		if ts != 1 or t != 0: return "expected TilledOverlay = farm_dirt after dry (1, 0), got (%d, %d)" % [ts, t]
+		return ""
+	)
+
+	_run("ManorFarm.shovel no longer paints SRC_HOLE decoration", func():
+		var root: Node2D = make_farm.call()
+		var farm: Node2D = root.get_node("Farm")
+		var decorations: TileMapLayer = root.get_node("Decorations")
+		var cell := TARGET_CELL
+		farm.use_tool(cell, "shovel", 0)
+		var src := decorations.get_cell_source_id(cell)
+		root.queue_free()
+		if src != -1: return "expected no decoration after shovel, got source=%d" % src
+		return ""
+	)
+
+	_run("ManorFarm.shovel rejects cells whose FarmTiles is non-dirt terrain", func():
+		var ts: TileSet = load("res://assets/craftland/craftland_tileset.tres")
+		var root := Node2D.new()
+		add_child(root)
+		var farm_tiles := TileMapLayer.new()
+		farm_tiles.name = "FarmTiles"
+		farm_tiles.tile_set = ts
+		# Atlas (30, 10) is a `grass` tile (terrain set 0, terrain 0).
+		farm_tiles.set_cell(Vector2i(0, 0), 3, Vector2i(30, 10))
+		root.add_child(farm_tiles)
+		var decorations := TileMapLayer.new()
+		decorations.name = "Decorations"
+		decorations.tile_set = ts
+		root.add_child(decorations)
+		var farm: Node2D = Node2D.new()
+		farm.name = "Farm"
+		farm.set_script(load("res://scripts/ManorFarm.gd"))
+		farm.farm_tiles_path = ^"../FarmTiles"
+		farm.decorations_path = ^"../Decorations"
+		root.add_child(farm)
+		var ok: bool = farm.use_tool(Vector2i(0, 0), "shovel", 0)
+		var data: TileData = farm_tiles.get_cell_tile_data(Vector2i(0, 0))
+		var ts_after := data.terrain_set if data != null else -99
+		root.queue_free()
+		if ok: return "shovel should reject a non-dirt FarmTiles cell"
+		if ts_after != 0: return "FarmTiles cell should remain on its original terrain_set=0, got %d" % ts_after
+		return ""
+	)
+
+	_run("ManorFarm.shovel rejects cells with no FarmTiles tile", func():
+		var ts: TileSet = load("res://assets/craftland/craftland_tileset.tres")
+		var root := Node2D.new()
+		add_child(root)
+		var farm_tiles := TileMapLayer.new()
+		farm_tiles.name = "FarmTiles"
+		farm_tiles.tile_set = ts
+		# No tile painted at (0,0) — empty cell.
+		root.add_child(farm_tiles)
+		var decorations := TileMapLayer.new()
+		decorations.name = "Decorations"
+		decorations.tile_set = ts
+		root.add_child(decorations)
+		var farm: Node2D = Node2D.new()
+		farm.name = "Farm"
+		farm.set_script(load("res://scripts/ManorFarm.gd"))
+		farm.farm_tiles_path = ^"../FarmTiles"
+		farm.decorations_path = ^"../Decorations"
+		root.add_child(farm)
+		var ok: bool = farm.use_tool(Vector2i(0, 0), "shovel", 0)
+		var src_after := farm_tiles.get_cell_source_id(Vector2i(0, 0))
+		root.queue_free()
+		if ok: return "shovel should reject a cell with no FarmTiles tile"
+		if src_after != -1: return "FarmTiles cell should remain empty, got source=%d" % src_after
+		return ""
+	)
+
+	_run("ManorFarm.tile_at returns null on a non-dirt FarmTiles cell", func():
+		var ts: TileSet = load("res://assets/craftland/craftland_tileset.tres")
+		var root := Node2D.new()
+		add_child(root)
+		var farm_tiles := TileMapLayer.new()
+		farm_tiles.name = "FarmTiles"
+		farm_tiles.tile_set = ts
+		farm_tiles.set_cell(Vector2i(0, 0), 3, Vector2i(30, 10))  # grass
+		root.add_child(farm_tiles)
+		var decorations := TileMapLayer.new()
+		decorations.name = "Decorations"
+		decorations.tile_set = ts
+		root.add_child(decorations)
+		var farm: Node2D = Node2D.new()
+		farm.name = "Farm"
+		farm.set_script(load("res://scripts/ManorFarm.gd"))
+		farm.farm_tiles_path = ^"../FarmTiles"
+		farm.decorations_path = ^"../Decorations"
+		root.add_child(farm)
+		var handle = farm.tile_at(Vector2(8, 8))
+		root.queue_free()
+		if handle != null: return "tile_at on a non-dirt cell should return null"
+		return ""
+	)
+
+	_run("ManorFarm.shovel rejects dirt cells adjacent to non-dirt (edge of patch)", func():
+		# (0, 0) is the top-left corner of the 5x5 dirt patch — neighbors at
+		# (-1, 0) and (0, -1) are empty (not dirt), so shovel should reject.
+		var root: Node2D = make_farm.call()
+		var farm: Node2D = root.get_node("Farm")
+		var ok: bool = farm.use_tool(Vector2i(0, 0), "shovel", 0)
+		root.queue_free()
+		if ok: return "shovel should reject a dirt cell whose neighbor is non-dirt"
+		return ""
+	)
+
+	_run("ManorFarm.shovel accepts dirt cells fully surrounded by dirt (interior)", func():
+		# (2, 2) is the center of the 5x5 patch — all 4 cardinal neighbors
+		# are dirt cells, so it's an interior cell and shovel succeeds.
+		var root: Node2D = make_farm.call()
+		var farm: Node2D = root.get_node("Farm")
+		var ok: bool = farm.use_tool(Vector2i(2, 2), "shovel", 0)
+		root.queue_free()
+		if not ok: return "shovel should accept a dirt cell with all 4 dirt neighbors"
+		return ""
+	)
+
+	_run("ManorFarm.water preserves bitmask shape — wet atlas = dry atlas + (10, 0)", func():
+		# Wet farm_dirt_wet tiles in craftland_tileset.tres sit at +10 X
+		# from their dry farm_dirt counterparts (same bitmask shape, just
+		# wet color). Instead of running a fresh terrain_connect for the
+		# wet group (which would pick an isolated wet tile), the impl
+		# bitmasks the entire tilled region as dry then shifts wet cells
+		# by +10 X — preserving visual continuity with dry neighbors.
+		var root: Node2D = make_farm.call()
+		var farm: Node2D = root.get_node("Farm")
+		var overlay: TileMapLayer = root.get_node("TilledOverlay")
+		var cell_a := Vector2i(2, 2)
+		var cell_b := Vector2i(2, 3)
+		farm.use_tool(cell_a, "shovel", 0)
+		farm.use_tool(cell_b, "shovel", 0)
+		var dry_atlas_b := overlay.get_cell_atlas_coords(cell_b)
+		farm.use_tool(cell_b, "seed", 0)
+		farm.use_tool(cell_b, "water", 0)
+		var wet_atlas_b := overlay.get_cell_atlas_coords(cell_b)
+		root.queue_free()
+		var expected := dry_atlas_b + Vector2i(10, 0)
+		if wet_atlas_b != expected:
+			return "wet atlas should be dry+%s: expected %s, got %s (dry was %s)" % [Vector2i(10, 0), expected, wet_atlas_b, dry_atlas_b]
+		return ""
+	)
+
+	_run("ManorFarm.water leaves adjacent dry cells' atlas unchanged", func():
+		# If B becomes wet, A (still dry, adjacent to B) should keep its
+		# atlas — the dry bitmask is computed over the full tilled region
+		# treating wet cells as same-terrain neighbors.
+		var root: Node2D = make_farm.call()
+		var farm: Node2D = root.get_node("Farm")
+		var overlay: TileMapLayer = root.get_node("TilledOverlay")
+		var cell_a := Vector2i(2, 2)
+		var cell_b := Vector2i(2, 3)
+		farm.use_tool(cell_a, "shovel", 0)
+		farm.use_tool(cell_b, "shovel", 0)
+		var atlas_a_before := overlay.get_cell_atlas_coords(cell_a)
+		farm.use_tool(cell_b, "seed", 0)
+		farm.use_tool(cell_b, "water", 0)
+		var atlas_a_after := overlay.get_cell_atlas_coords(cell_a)
+		root.queue_free()
+		if atlas_a_after != atlas_a_before:
+			return "adjacent dry A's atlas should be unchanged when B becomes wet — was %s, now %s" % [atlas_a_before, atlas_a_after]
+		return ""
+	)
+
+	_run("ManorFarm via ToolAction spends shovel energy", func():
+		var root: Node2D = make_farm.call()
+		var farm: Node2D = root.get_node("Farm")
+		Stats.energy = 100
+		var handle = farm.tile_at(Vector2(TARGET_CELL.x * 32 + 8, TARGET_CELL.y * 32 + 8))
+		var ok: bool = ToolAction.try_use(null, "shovel", handle)
+		var post_energy := Stats.energy
+		root.queue_free()
+		if not ok: return "ToolAction.try_use should succeed with full energy"
+		if post_energy != 100 - Tuning.energy_cost_shovel:
+			return "expected %d energy after shovel, got %d" % [100 - Tuning.energy_cost_shovel, post_energy]
+		return ""
+	)
+
+	_run("ManorFarm via ToolAction no-ops at zero energy (no state mutation)", func():
+		var root: Node2D = make_farm.call()
+		var farm: Node2D = root.get_node("Farm")
+		var overlay: TileMapLayer = root.get_node("TilledOverlay")
+		Stats.energy = 0
+		var handle = farm.tile_at(Vector2(TARGET_CELL.x * 32 + 8, TARGET_CELL.y * 32 + 8))
+		var ok: bool = ToolAction.try_use(null, "shovel", handle)
+		var overlay_src := overlay.get_cell_source_id(TARGET_CELL)
+		root.queue_free()
+		if ok: return "ToolAction.try_use should fail at zero energy"
+		if overlay_src != -1:
+			return "overlay should remain unpainted after failed shovel, got source=%d" % overlay_src
+		return ""
+	)
+
+	_run("ManorFarm.shovel re-bitmasks adjacent tilled cells", func():
+		# After shoveling A then an adjacent B, A's tile must report a
+		# farm_dirt (terrain 0) peering bit on the side facing B. Without
+		# the group-wide re-bitmask, A keeps the lone-cell tile whose
+		# bottom_side bit is -1 ("don't care") and the visual seam shows.
+		var root: Node2D = make_farm.call()
+		var farm: Node2D = root.get_node("Farm")
+		var overlay: TileMapLayer = root.get_node("TilledOverlay")
+		var cell_a := Vector2i(2, 2)
+		var cell_b := Vector2i(2, 3)  # directly below A
+		farm.use_tool(cell_a, "shovel", 0)
+		farm.use_tool(cell_b, "shovel", 0)
+		var data_a: TileData = overlay.get_cell_tile_data(cell_a)
+		var bottom_bit: int = -99
+		if data_a != null:
+			bottom_bit = data_a.get_terrain_peering_bit(TileSet.CELL_NEIGHBOR_BOTTOM_SIDE)
+		root.queue_free()
+		# farm_dirt is terrain 0 in terrain set 1.
+		if bottom_bit != 0:
+			return "cell A's bottom_side peering bit should be farm_dirt (0) after B is tilled, got %d" % bottom_bit
+		return ""
+	)
+
+
+
+# ── ToolAction mediator (single funnel for tool swings) ──────────────
+
+func _run_tool_action_tests() -> void:
+	print()
+	print("[tool action]")
+
+	_run("ToolAction.try_use spends energy and dispatches to a valid target", func():
+		Stats.energy = 100
+		var t = _new_tile()
+		var ok: bool = ToolAction.try_use(null, "shovel", t)
+		var post_energy := Stats.energy
+		var state = t.state
+		t.queue_free()
+		if not ok: return "try_use should succeed on a valid tile"
+		if post_energy != 100 - Tuning.energy_cost_shovel:
+			return "expected energy=%d after shovel, got %d" % [100 - Tuning.energy_cost_shovel, post_energy]
+		if state != FarmTileGd.State.HOLE:
+			return "tile should transition to HOLE, got %d" % state
+		return ""
+	)
+
+	_run("ToolAction.try_use returns false and skips spend on null target", func():
+		Stats.energy = 100
+		var ok: bool = ToolAction.try_use(null, "shovel", null)
+		var post_energy := Stats.energy
+		if ok: return "try_use on null target should return false"
+		if post_energy != 100: return "energy should be untouched, got %d" % post_energy
+		return ""
+	)
+
+	_run("ToolAction.try_use does not spend when target rejects can_use_tool", func():
+		Stats.energy = 100
+		var t = _new_tile()
+		# seed on EMPTY tile is invalid — FarmTile.can_use_tool returns false.
+		var ok: bool = ToolAction.try_use(null, "seed", t)
+		var post_energy := Stats.energy
+		t.queue_free()
+		if ok: return "try_use should fail when can_use_tool returns false"
+		if post_energy != 100: return "energy should be untouched on invalid action, got %d" % post_energy
+		return ""
+	)
+
+	_run("ToolAction.try_use emits tool_used signal on success", func():
+		Stats.energy = 100
+		var t = _new_tile()
+		var fired: Array = []
+		var handler := func(actor_id: int, tool_id: String, target: Object) -> void:
+			fired.append([actor_id, tool_id, target])
+		ToolAction.tool_used.connect(handler)
+		ToolAction.try_use(null, "shovel", t)
+		ToolAction.tool_used.disconnect(handler)
+		t.queue_free()
+		if fired.size() != 1: return "expected 1 tool_used emit, got %d" % fired.size()
+		if fired[0][1] != "shovel": return "expected tool_id=shovel, got %s" % fired[0][1]
+		return ""
+	)
+
+	_run("ToolAction.try_use emits tool_blocked with insufficient_energy reason", func():
+		Stats.energy = 0
+		var t = _new_tile()
+		var reasons: Array = []
+		var handler := func(_actor_id: int, _tool_id: String, _target: Object, reason: String) -> void:
+			reasons.append(reason)
+		ToolAction.tool_blocked.connect(handler)
+		ToolAction.try_use(null, "shovel", t)
+		ToolAction.tool_blocked.disconnect(handler)
+		t.queue_free()
+		if reasons.size() != 1: return "expected 1 tool_blocked emit, got %d" % reasons.size()
+		if reasons[0] != ToolAction.REASON_INSUFFICIENT_ENERGY:
+			return "expected reason=insufficient_energy, got %s" % reasons[0]
+		return ""
+	)
