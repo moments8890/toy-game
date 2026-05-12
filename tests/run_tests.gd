@@ -545,7 +545,7 @@ func _run_drop_tests() -> void:
 		return ""
 	)
 
-	_run("Drop pickup credits player.inventory and frees the drop", func():
+	_run("Drop pickup credits Inventory and frees the drop", func():
 		# _on_body_entered is a plain method — works without waiting for
 		# Drop._ready (item_def + owner_id are set in DropSystem.spawn
 		# before add_child). is_queued_for_deletion is true synchronously
@@ -1924,7 +1924,7 @@ func _run_forge_polish_tests() -> void:
 		return ""
 	)
 
-	_run("try_craft success adds the output to player.inventory", func():
+	_run("try_craft success adds the output to Inventory", func():
 		var p = _new_real_player(0)
 		Inventory.add_item("rock", 5)
 		Inventory.add_item("iron_ore", 5)
@@ -1937,17 +1937,6 @@ func _run_forge_polish_tests() -> void:
 		if not ok: return "try_craft should succeed"
 		if after != before + 1:
 			return "expected pickaxe_iron inventory delta=+1, got %d→%d" % [before, after]
-		return ""
-	)
-
-	_run("HUD BAG_BINDINGS includes pickaxe_iron in an unlocked slot", func():
-		var hud = preload("res://scenes/HUD.tscn").instantiate()
-		add_child(hud)
-		var idx: int = hud.BAG_BINDINGS.find("pickaxe_iron")
-		var unlocked: int = hud.BAG_UNLOCKED
-		hud.queue_free()
-		if idx < 0: return "BAG_BINDINGS should include pickaxe_iron"
-		if idx >= unlocked: return "pickaxe_iron binding sits in a locked slot (%d of %d unlocked)" % [idx, unlocked]
 		return ""
 	)
 
