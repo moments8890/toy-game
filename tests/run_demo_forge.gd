@@ -38,12 +38,9 @@ func _boot() -> void:
 		Log.system("demo: no player — aborting")
 		return
 
-	player.inventory["rock"] = 5
-	player.inventory["iron_ore"] = 5
-	# Re-emit so the bag UI catches up — direct dict writes bypass the
-	# signal that add_to_inventory normally fires.
-	player.inventory_changed.emit("rock", 5)
-	player.inventory_changed.emit("iron_ore", 5)
+	Inventory.add_item("rock", 5)
+	Inventory.add_item("iron_ore", 5)
+	# Inventory autoload emits slot_changed itself, no manual emit needed.
 	Stats.tool_uses["pickaxe_stone"] = Tuning.forge_star_threshold_pickaxe_stone
 	Stats.tool_use_changed.emit("pickaxe_stone", Stats.tool_uses["pickaxe_stone"])
 	Stats.energy = 100

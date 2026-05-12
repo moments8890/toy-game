@@ -52,8 +52,8 @@ func _run() -> void:
 	# Stage a ready-to-craft player: full materials, ⭐ on stone pickaxe,
 	# energy plenty. Inventory is pre-seeded by Player._ready with the
 	# four standard item ids — we just bump them.
-	player.inventory["rock"] = 5
-	player.inventory["iron_ore"] = 5
+	Inventory.add_item("rock", 5)
+	Inventory.add_item("iron_ore", 5)
 	Stats.tool_uses["pickaxe_stone"] = Tuning.forge_star_threshold_pickaxe_stone
 	Stats.energy = 100
 
@@ -80,12 +80,12 @@ func _run() -> void:
 
 	if player.current_pickaxe_tier != "pickaxe_iron":
 		_fail("expected pickaxe tier=pickaxe_iron, got %s" % player.current_pickaxe_tier)
-	if int(player.inventory.get("pickaxe_iron", 0)) != 1:
-		_fail("expected inventory.pickaxe_iron=1, got %d" % int(player.inventory.get("pickaxe_iron", 0)))
-	if int(player.inventory.get("rock", 0)) != 2:
-		_fail("expected rock=2 after consuming 3 of 5, got %d" % int(player.inventory.get("rock", 0)))
-	if int(player.inventory.get("iron_ore", 0)) != 2:
-		_fail("expected iron_ore=2 after consuming 3 of 5, got %d" % int(player.inventory.get("iron_ore", 0)))
+	if Inventory.count_of("pickaxe_iron") != 1:
+		_fail("expected inventory.pickaxe_iron=1, got %d" % Inventory.count_of("pickaxe_iron"))
+	if Inventory.count_of("rock") != 2:
+		_fail("expected rock=2 after consuming 3 of 5, got %d" % Inventory.count_of("rock"))
+	if Inventory.count_of("iron_ore") != 2:
+		_fail("expected iron_ore=2 after consuming 3 of 5, got %d" % Inventory.count_of("iron_ore"))
 	if Stats.uses_of("pickaxe_stone") != 0:
 		_fail("expected pickaxe_stone uses=0 after craft, got %d" % Stats.uses_of("pickaxe_stone"))
 
