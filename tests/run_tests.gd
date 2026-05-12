@@ -1449,7 +1449,7 @@ func _run_forge_tool_use_tests() -> void:
 			Stats.try_spend_for("pickaxe_stone")
 		var hud = preload("res://scenes/HUD.tscn").instantiate()
 		add_child(hud)
-		hud._on_tool_changed("pickaxe_stone")
+		hud._on_selection_changed(0, "pickaxe_stone")
 		var badge: Label = hud.get_node_or_null("BagPanel/VB/HeldRow/HeldBox/StarBadge")
 		var visible_after: bool = badge.visible if badge != null else false
 		hud.queue_free()
@@ -1464,8 +1464,8 @@ func _run_forge_tool_use_tests() -> void:
 			Stats.try_spend_for("pickaxe_stone")
 		var hud = preload("res://scenes/HUD.tscn").instantiate()
 		add_child(hud)
-		hud._on_tool_changed("pickaxe_stone")
-		hud._on_tool_changed("shovel")
+		hud._on_selection_changed(0, "pickaxe_stone")
+		hud._on_selection_changed(0, "shovel")
 		var badge: Label = hud.get_node_or_null("BagPanel/VB/HeldRow/HeldBox/StarBadge")
 		var visible_after: bool = badge.visible if badge != null else true
 		hud.queue_free()
@@ -1476,17 +1476,28 @@ func _run_forge_tool_use_tests() -> void:
 
 	_run("HUD star_badge updates live when held tool crosses threshold via tool_use_changed", func():
 		Stats.energy = 100
+		# Drive selection through the autoload so the HUD's tool_use_changed
+		# handler (which reads Inventory.selected_item_id()) sees the right tool.
+		Inventory.reset()
+		Inventory.add_item("pickaxe_stone", 1)
+		var pick_idx: int = -1
+		for i in Inventory.SLOT_COUNT:
+			if Inventory.slot_at(i).item_id == "pickaxe_stone":
+				pick_idx = i
+				break
+		Inventory.set_selection(pick_idx)
 		var hud = preload("res://scenes/HUD.tscn").instantiate()
 		add_child(hud)
-		hud._on_tool_changed("pickaxe_stone")
+		hud._on_selection_changed(pick_idx, "pickaxe_stone")
 		var badge: Label = hud.get_node_or_null("BagPanel/VB/HeldRow/HeldBox/StarBadge")
 		var visible_before: bool = badge.visible if badge != null else true
-		# Cross threshold while the pickaxe is the active tool — HUD should
-		# react via Stats.tool_use_changed without us calling _on_tool_changed again.
+		# Cross threshold while the pickaxe is the selected tool — HUD should
+		# react via Stats.tool_use_changed using selection lookup.
 		for i in Tuning.forge_star_threshold_pickaxe_stone:
 			Stats.try_spend_for("pickaxe_stone")
 		var visible_after: bool = badge.visible if badge != null else false
 		hud.queue_free()
+		Inventory.reset()
 		if badge == null: return "StarBadge missing"
 		if visible_before: return "StarBadge should be hidden before crossing threshold"
 		if not visible_after: return "StarBadge should appear live after crossing threshold"
@@ -1914,7 +1925,7 @@ func _run_forge_polish_tests() -> void:
 	_run("HUD tints held icon with stone color when current tool is pickaxe_stone", func():
 		var hud = preload("res://scenes/HUD.tscn").instantiate()
 		add_child(hud)
-		hud._on_tool_changed("pickaxe_stone")
+		hud._on_selection_changed(0, "pickaxe_stone")
 		var tint: Color = hud.held_icon.modulate
 		hud.queue_free()
 		var expected: Color = HUDGd.TOOL_TINTS["pickaxe_stone"]
@@ -1926,7 +1937,7 @@ func _run_forge_polish_tests() -> void:
 	_run("HUD tints held icon with iron color when current tool is pickaxe_iron", func():
 		var hud = preload("res://scenes/HUD.tscn").instantiate()
 		add_child(hud)
-		hud._on_tool_changed("pickaxe_iron")
+		hud._on_selection_changed(0, "pickaxe_iron")
 		var tint: Color = hud.held_icon.modulate
 		hud.queue_free()
 		var expected: Color = HUDGd.TOOL_TINTS["pickaxe_iron"]
@@ -1938,8 +1949,8 @@ func _run_forge_polish_tests() -> void:
 	_run("HUD resets held icon tint to white for non-pickaxe tools", func():
 		var hud = preload("res://scenes/HUD.tscn").instantiate()
 		add_child(hud)
-		hud._on_tool_changed("pickaxe_iron")  # tinted
-		hud._on_tool_changed("shovel")        # should reset
+		hud._on_selection_changed(0, "pickaxe_iron")  # tinted
+		hud._on_selection_changed(0, "shovel")        # should reset
 		var tint: Color = hud.held_icon.modulate
 		hud.queue_free()
 		if not tint.is_equal_approx(Color(1, 1, 1, 1)):

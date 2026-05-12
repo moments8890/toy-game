@@ -34,6 +34,7 @@ extends CanvasLayer
 @onready var forge_ui: Control = $ForgeUI
 @onready var use_btn: Button = $BagPanel/VB/HeldRow/UseBtn
 @onready var info_btn: Button = $BagPanel/VB/HeldRow/InfoBtn
+@onready var sell_btn: Button = $BagPanel/VB/HeldRow/SellBtn
 @onready var btn_tasks: Button = $ActionStack/HB/BtnTasks
 @onready var btn_char: Button = $ActionStack/HB/BtnCharacter
 @onready var btn_map: Button = $ActionStack/HB/BtnMap
@@ -81,11 +82,6 @@ const TILE_SIZE := 32
 
 var _player: Node2D = null
 
-# Last tool_id passed to _on_tool_changed — drives the ⭐ badge so the live
-# Stats.tool_use_changed handler doesn't need to reach into _player (which
-# is null in headless HUD tests).
-var _held_tool: String = ""
-
 
 func _ready() -> void:
 	add_to_group("hud")
@@ -95,7 +91,8 @@ func _ready() -> void:
 	Log.debug_added.connect(_on_debug_log)
 	_set_log_channel("system")
 	use_btn.pressed.connect(_on_use_pressed)
-	info_btn.pressed.connect(func(): _on_held_action("Info"))
+	info_btn.pressed.connect(_on_info_pressed)
+	sell_btn.pressed.connect(_on_sell_pressed)
 	btn_tasks.pressed.connect(func(): _on_action("tasks"))
 	btn_char.pressed.connect(func(): _on_action("char"))
 	btn_map.pressed.connect(func(): _on_action("map"))
@@ -118,10 +115,17 @@ func _on_energy_changed(value: int, max_value: int) -> void:
 func _on_use_pressed() -> void:
 	if _player == null:
 		return
-	# v1 Use button = eat the selected slot if it's food. Full per-category
-	# dispatch (tool→swing, food→eat) lands in Task 26.
-	if not _player.eat_selected():
-		Log.system("nothing to eat — selected slot isn't food")
+	var s = Inventory.selected_slot()
+	if s == null or s.item_id == "":
+		return
+	var def: ItemDef = ItemRegistry.get_def(s.item_id)
+	if def == null:
+		return
+	if def.category == "tool":
+		_player.swing_selected()
+	elif def.food_energy > 0:
+		_player.eat_selected()
+	# else: button should be hidden anyway; no-op
 
 
 func _on_minute_tick(h: int, m: int) -> void:
@@ -143,20 +147,69 @@ func _on_action(action: String) -> void:
 			Log.debug("Action: %s (no panel yet)" % action)
 
 
-func _on_held_action(action: String) -> void:
-	# Per-item-type operations belong in an ItemDef.actions field once the
-	# action system lands. For wireframe, every item gets the same 2 buttons.
-	var item: String = _player.current_tool if _player else "?"
-	Log.debug("Held: %s '%s' (no backing system)" % [action, item])
+func _on_info_pressed() -> void:
+	var s = Inventory.selected_slot()
+	if s == null:
+		return
+	var def: ItemDef = null
+	if s.item_id != "":
+		def = ItemRegistry.get_def(s.item_id)
+	if def == null:
+		Log.system("empty slot")
+		return
+	Log.system("%s — %s" % [def.display_name, def.description])
+
+
+func _on_sell_pressed() -> void:
+	var s = Inventory.selected_slot()
+	if s == null or s.item_id == "" or s.count <= 0:
+		return
+	var def: ItemDef = ItemRegistry.get_def(s.item_id)
+	if def == null or def.sell_price <= 0:
+		return
+	Inventory.remove_from_slot(Inventory.selected_index, 1)
+	Stats.earn_gold(def.sell_price)
+	Log.system("sold 1 %s for %dg" % [s.item_id, def.sell_price])
+
+
+func _on_selection_changed(index: int, item_id: String) -> void:
+	# HeldBox icon mirrors selection.
+	var def: ItemDef = null
+	if item_id != "":
+		def = ItemRegistry.get_def(item_id)
+	if def != null and def.sprite != null:
+		held_icon.texture = def.sprite
+		held_icon.modulate = TOOL_TINTS.get(item_id, Color(1, 1, 1, 1))
+		held_icon.tooltip_text = def.display_name
+	else:
+		held_icon.texture = null
+		held_icon.modulate = Color(1, 1, 1, 1)
+		held_icon.tooltip_text = ""
+
+	# Button visibility — Info always visible on any selection (even empty
+	# slot); Use only when category is tool or food_energy > 0;
+	# Sell only when sell_price > 0.
+	if index == -1:
+		use_btn.visible = false
+		info_btn.visible = false
+		sell_btn.visible = false
+	else:
+		info_btn.visible = true
+		if def == null:
+			use_btn.visible = false
+			sell_btn.visible = false
+		else:
+			use_btn.visible = (def.category == "tool") or (def.food_energy > 0)
+			sell_btn.visible = (def.sell_price > 0)
+
+	# StarBadge driven by selection now.
+	star_badge.visible = (item_id != "") and Stats.is_starred(item_id)
 
 
 func _wire_signals() -> void:
 	_player = get_tree().get_first_node_in_group("player")
 	if _player == null:
 		push_warning("HUD: no player found in 'player' group")
-	# Held-tool widget will be driven by Inventory.selection_changed in
-	# Task 26. For now, prime from whatever's selected (likely nothing).
-	_on_tool_changed(Inventory.selected_item_id())
 
 	# Inventory subscription — re-render bag slots on every change.
 	Inventory.slot_changed.connect(_on_slot_changed)
@@ -164,6 +217,10 @@ func _wire_signals() -> void:
 	for i in Inventory.SLOT_COUNT:
 		var s = Inventory.slot_at(i)
 		_on_slot_changed(i, s.item_id, s.count)
+
+	Inventory.selection_changed.connect(_on_selection_changed)
+	# Prime the held-row visuals.
+	_on_selection_changed(Inventory.selected_index, Inventory.selected_item_id())
 
 	# Forge entities advertise themselves via the "forge" group. Wire each
 	# instance's interact_requested → ForgeUI so any forge in the scene
@@ -264,30 +321,14 @@ func _update_geo_label() -> void:
 	geo_label.text = "%d,%d" % [col, row]
 
 
-func _on_tool_changed(tool_id: String) -> void:
-	# Held-item widget mirrors the player's current tool. When tools become
-	# inventory items proper, this widget will read from a `held_item` slot
-	# the player binds via right-click → "hold".
-	_held_tool = tool_id
-	var tex: Texture2D = TOOL_TEXTURES.get(tool_id)
-	held_icon.texture = tex
-	held_icon.modulate = TOOL_TINTS.get(tool_id, Color(1, 1, 1, 1))
-	# Tooltip carries the item name since the highlight box is icon-only now.
-	held_icon.tooltip_text = tool_id
-	_refresh_star_badge()
-
-
-# ⭐ badge driver: visible only when the currently-held tool has crossed its
-# forge threshold. Refreshes on tool switches and on every Stats.tool_use_changed
-# emission (so the badge appears live the moment the threshold tick happens).
+# ⭐ badge driver: visible only when the currently-selected tool has crossed its
+# forge threshold. Refreshes on every Stats.tool_use_changed emission (so the
+# badge appears live the moment the threshold tick happens). Selection-driven
+# refresh lives in _on_selection_changed.
 func _on_tool_use_changed(tool_id: String, _uses: int) -> void:
-	if tool_id != _held_tool:
+	if tool_id != Inventory.selected_item_id():
 		return
-	_refresh_star_badge()
-
-
-func _refresh_star_badge() -> void:
-	star_badge.visible = Stats.is_starred(_held_tool)
+	star_badge.visible = Stats.is_starred(tool_id)
 
 
 func _connect_forge(forge: Node) -> void:
