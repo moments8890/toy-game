@@ -11,6 +11,11 @@ extends Node
 const SLOT_COUNT := 16
 const UNLOCKED := 10  # indices 0..UNLOCKED-1 accept items; 10..15 are locked
 
+# Default starting bag: 5 tools in slots 0-4. Materials land on first
+# pickup via add_item. Note: pickaxe_STONE (not iron) — the forge
+# progression starts at stone and crafts up to iron.
+const DEFAULT_SEED := ["shovel", "seed", "water", "sickle", "pickaxe_stone"]
+
 
 class InventorySlot extends RefCounted:
 	var item_id: String = ""
@@ -29,6 +34,14 @@ func _ready() -> void:
 	slots.resize(SLOT_COUNT)
 	for i in SLOT_COUNT:
 		slots[i] = InventorySlot.new()
+	_seed_defaults()
+
+
+func _seed_defaults() -> void:
+	for i in DEFAULT_SEED.size():
+		var s: InventorySlot = slots[i]
+		s.item_id = DEFAULT_SEED[i]
+		s.count = 1
 
 
 func slot_at(i: int) -> InventorySlot:
@@ -80,14 +93,18 @@ func add_item(item_id: String, qty: int = 1) -> bool:
 	return true
 
 
-# Test/dev helper — clear all slots back to empty. Re-seed defaults
-# moves here in Task 6 when tools become ItemDef.tres files.
+# Test/dev helper — clear all slots, then re-apply DEFAULT_SEED so the
+# post-reset bag matches what _ready produces.
 func reset() -> void:
 	for i in SLOT_COUNT:
 		var s: InventorySlot = slots[i]
 		s.item_id = ""
 		s.count = 0
-		slot_changed.emit(i, "", 0)
+	_seed_defaults()
+	# Emit AFTER seed so subscribers see the canonical post-reset state
+	for i in SLOT_COUNT:
+		var s: InventorySlot = slots[i]
+		slot_changed.emit(i, s.item_id, s.count)
 
 
 # Remove up to `qty` from the slot at `i`. Returns actually removed
