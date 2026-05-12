@@ -56,11 +56,11 @@ Public API:
 - `is_slot_locked(i: int) -> bool` — true if `i < 0 or i >= UNLOCKED`
 - `add_item(item_id: String, qty: int = 1) -> bool` — finds existing stack first; else first empty unlocked slot. Returns false if bag is full (all unlocked slots occupied by different items). Emits `slot_changed` on success.
 - `remove_from_slot(i: int, qty: int = 1) -> int` — clamps to current count; returns actually-removed. If count hits 0, sets `item_id = ""`. Emits `slot_changed`.
-- `swap_slots(a: int, b: int)` — no-op if either side locked or equal. Emits `slot_changed` for both. If `selected_index` is one end of the swap, it moves to the other end (selection follows item).
+- `swap_slots(a: int, b: int)` — no-op if either side locked or equal. Emits `slot_changed` for both. If `selected_index` is one end of the swap, it moves to the other end (selection follows item) and emits `selection_changed`.
 - `count_of(item_id: String) -> int` — sums counts across all slots holding that id (defensive; v1 only ever has one stack per id).
-- `set_selection(i: int)` — used by hotkeys; no-op on locked / out-of-range. Emits `selection_changed`.
-- `toggle_selection(i: int)` — used by mouse clicks; if `i == selected_index`, clears; else `set_selection(i)`. Emits.
-- `clear_selection()` — sets to -1, emits.
+- `set_selection(i: int)` — used by hotkeys. No-op on locked / out-of-range. Emits `selection_changed` only when `selected_index` actually changes (so repeated hotkey presses don't spam the signal). The end-state is the same either way; the no-emit-on-unchanged rule keeps subscribers cheap.
+- `toggle_selection(i: int)` — used by mouse clicks. If `i == selected_index`, clears to -1; else delegates to `set_selection(i)`. Always emits when called with a valid index (because the value always changes — either to -1 or to a new index).
+- `clear_selection()` — sets to -1, emits if previously non-negative.
 - `selected_slot() -> InventorySlot` — nullable.
 - `selected_item_id() -> String` — `""` when nothing selected.
 - `selected_is_tool() -> bool` — looks up ItemDef.category.
@@ -94,7 +94,7 @@ Removed:
 
 Added / modified:
 
-- `func add_to_inventory(item_id, qty=1)` — pass-through to `Inventory.add_item`. Logs `+N item_id` (current behavior). Keeps the existing call sites in Drop.pickup working.
+- `func add_to_inventory(item_id, qty=1) -> bool` — pass-through to `Inventory.add_item`. Returns the bool so callers (Drop) can decide whether to despawn or leave the drop on the ground. Logs `+N item_id` on success; logs `"bag full — couldn't pick up %s"` on failure.
 - `func eat_selected() -> bool` — reads `Inventory.selected_slot()`; if slot has food (def.food_energy > 0 and count > 0): `Inventory.remove_from_slot(selected_index, 1)` + `Stats.gain(def.food_energy)` + log. Returns whether anything was eaten.
 - `func swing_selected()` — public entry point for the HUD Use button; same path as the existing SPACE/left-click swing, just triggered programmatically.
 - Hotkey poll in `_physics_process`: replaces the `TOOL_KEYS` loop. For each i in 1..8, `if Input.is_action_just_pressed("select_slot_%d" % i): Inventory.set_selection(i-1)`. Also `if Input.is_action_just_pressed("clear_selection"): Inventory.clear_selection()`.
@@ -124,7 +124,26 @@ StarBadge driver: still listens to `Stats.tool_use_changed`, but the "is this th
 
 ### Modified: `scripts/BagSlot.gd`
 
-Added click-vs-drag detection. Implementation: track `_press_position: Vector2` on `_gui_input` MOUSE_BUTTON_LEFT pressed. On released, if pointer hasn't moved past a small threshold (~4 px) AND no `_get_drag_data` callback fired between press and release, treat as click → `Inventory.toggle_selection(slot_index)`.
+Added click-vs-drag detection via `_gui_input` and a `_did_drag` flag:
+
+```gdscript
+var _press_pos: Vector2
+var _did_drag := false
+
+func _gui_input(event: InputEvent) -> void:
+    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+        if event.pressed:
+            _press_pos = event.position
+            _did_drag = false
+        elif not _did_drag and event.position.distance_to(_press_pos) < 4.0:
+            Inventory.toggle_selection(slot_index)
+
+func _get_drag_data(at_position: Vector2) -> Variant:
+    _did_drag = true
+    # ... existing drag-data construction
+```
+
+`_get_drag_data` is Godot's drag-start callback; setting `_did_drag = true` there means any release after a drag was initiated is NOT treated as a click. The 4 px movement threshold protects against jitter.
 
 Selected style: `add_theme_stylebox_override("panel", SELECTED_STYLE)` when this slot is the selected one, swapped back to `_normal_style` when selection moves away or clears. Hover style still works on un-selected slots; on selected, selected wins (no hover swap while selected — keeps the visual stable).
 
@@ -212,10 +231,9 @@ mouse press on Slot3 → release without drag (movement < 4 px)
 ```
 Input.is_action_just_pressed("select_slot_3")
   → Player._physics_process → Inventory.set_selection(2)
-    ├── (idempotent: if selected_index == 2, still emit selection_changed
-    │    so HUD re-renders consistently — set_selection is NOT a toggle)
-    └── emit selection_changed
-  → same handlers as click path
+    ├── if selected_index == 2: no-op (no emit — value unchanged)
+    └── else: selected_index = 2; emit selection_changed
+  → same handlers as click path (when emit fires)
 ```
 
 Pressing `Esc` (clear_selection action) → `Inventory.clear_selection()` → handlers re-fire with index=-1.
@@ -283,7 +301,7 @@ BagSlot._drop_data → Inventory.swap_slots(from, to)
 
 **Inventory**
 
-- `add_item` when bag full → returns false, logs "bag full". Drop sprite should NOT despawn; existing Drop.pickup hook must handle the false return (today's pickup always succeeds since dict has unbounded keys — this is genuinely new behavior the plan will cover).
+- `add_item` when bag full → returns false, logs "bag full". `Drop._picked_up_by` becomes conditional: only `queue_free()` when `add_to_inventory` returns true. On false, the drop stays on the ground so the player can clear bag space and retry. (Today's pickup always succeeds since the inventory dict has unbounded keys — this is genuinely new behavior the plan will cover.)
 - `add_item(item_id, 0)` / `add_item("", n)` → ignored, no emit.
 - `remove_from_slot(i, qty > count)` → clamps, returns actual removed. Slot empties cleanly.
 - `set_selection(i)` on locked / out-of-range → no-op.
@@ -342,10 +360,10 @@ BagSlot._drop_data → Inventory.swap_slots(from, to)
 6. `remove_from_slot clamps, returns actual removed, emits slot_changed` — payload correct on empty.
 7. `swap_slots swaps both directions, emits slot_changed twice`.
 8. `swap_slots is no-op when either side locked`.
-9. `set_selection on unlocked emits selection_changed, idempotent on same index`.
-10. `set_selection on locked / out-of-range is no-op`.
-11. `toggle_selection on same index clears; on different index moves`.
-12. `clear_selection emits selection_changed(-1, "")`.
+9. `set_selection on a new unlocked index emits selection_changed; calling again with the same index is a no-op (no second emit)`.
+10. `set_selection on locked / out-of-range is no-op (no emit)`.
+11. `toggle_selection on same index clears to -1; on different index moves; emits both times`.
+12. `clear_selection emits selection_changed(-1, "") when previously non-negative; no-op when already -1`.
 13. `swap_slots moves selection if from == selected_index`.
 14. `swap_slots moves selection if to == selected_index`.
 15. `reset clears slots, re-seeds defaults, clears selection, emits for every slot`.
@@ -412,6 +430,6 @@ The new SellBtn honors the same contract as UseBtn / InfoBtn: default Godot styl
 - `scenes/HUD.tscn` — add SellBtn node under HeldRow
 - `project.godot` — add 8 `select_slot_N` input actions + `clear_selection` action; remove (or leave unused) the legacy KEY_1..5 polling references
 - `assets/items/rock.tres`, `iron_ore.tres`, `copper_ore.tres`, `crop.tres`, `pickaxe_stone.tres`, `pickaxe_iron.tres` — add description lines
-- `scripts/Drop.gd` (if needed) — handle `Inventory.add_item` returning false on full bag (currently calls `player.add_to_inventory`; pass-through returns the bool)
+- `scripts/Drop.gd` — `_picked_up_by` becomes conditional: only `queue_free()` when `player.add_to_inventory(...)` returns true. On false the drop stays on the ground.
 - `tests/run_tests.gd` — new `_run_inventory_tests`, new `_run_per_slot_sell_tests`, migrate existing tests off `Player.inventory` / `Player.current_tool`
 - `tests/run_e2e_gold.gd` — extend with per-slot click/keyboard/sell flow
