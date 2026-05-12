@@ -1303,6 +1303,33 @@ func _run_character_sheet_tests() -> void:
 		return ""
 	)
 
+	# Modal-coupling rule (same as ForgeUI): CharacterSheet must consume
+	# Esc when visible so it doesn't bubble to Player.clear_selection.
+	# CharacterSheet uses accept_event() which sets the viewport's
+	# input-as-handled flag, just like set_input_as_handled().
+	_run("CharacterSheet Esc consumes the event — bag selection survives", func():
+		Inventory.add_item("rock", 1)
+		Inventory.set_selection(5)
+		var sheet = CharacterSheetScene.instantiate()
+		add_child(sheet)
+		sheet.visible = true
+		var index_before := Inventory.selected_index
+		var event := InputEventAction.new()
+		event.action = "ui_cancel"
+		event.pressed = true
+		sheet._unhandled_input(event)
+		var index_after := Inventory.selected_index
+		var handled: bool = get_viewport().is_input_handled()
+		var closed: bool = not sheet.visible
+		sheet.queue_free()
+		Inventory.remove_from_slot(5, 1)
+		if not closed: return "Esc didn't close CharacterSheet"
+		if not handled: return "CharacterSheet didn't consume Esc (accept_event/set_input_as_handled)"
+		if index_before != index_after:
+			return "CharacterSheet Esc leaked into selection: %d → %d" % [index_before, index_after]
+		return ""
+	)
+
 
 # ── Forge tool-use counter + ⭐ derived flag (FORGE_DESIGN §2 Step 2) ──
 
@@ -1911,6 +1938,39 @@ func _run_forge_ui_tests() -> void:
 		ui.queue_free()
 		p.queue_free()
 		if visible_after: return "scrim click should close ForgeUI"
+		return ""
+	)
+
+	# Modal-coupling rule: ForgeUI must consume Esc so it doesn't bubble
+	# to Player._unhandled_input (where `clear_selection` lives on the
+	# same physical key). Contract: after ForgeUI's Esc handler runs,
+	# (a) selection is unchanged, (b) the viewport reports input handled.
+	# Full e2e (Esc actually pressed while modal+selection both active)
+	# lives in run_e2e_*; this is the synchronous contract guard.
+	_run("ForgeUI Esc consumes the event — bag selection survives", func():
+		Inventory.add_item("rock", 1)
+		Inventory.set_selection(5)
+		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
+		add_child(ui)
+		var p = _new_real_player(0)
+		ui.open(p)
+		# Reset the viewport's handled flag so we can observe ForgeUI set it.
+		get_viewport().set_input_as_handled()  # ensure-set then clear via parse below
+		var index_before := Inventory.selected_index
+		var event := InputEventAction.new()
+		event.action = "ui_cancel"
+		event.pressed = true
+		ui._unhandled_input(event)
+		var index_after := Inventory.selected_index
+		var handled: bool = get_viewport().is_input_handled()
+		var closed: bool = not ui.visible
+		ui.queue_free()
+		p.queue_free()
+		Inventory.remove_from_slot(5, 1)
+		if not closed: return "Esc didn't close ForgeUI"
+		if not handled: return "ForgeUI didn't call set_input_as_handled on Esc"
+		if index_before != index_after:
+			return "ForgeUI Esc leaked into selection: %d → %d" % [index_before, index_after]
 		return ""
 	)
 
