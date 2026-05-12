@@ -11,7 +11,8 @@ extends CanvasLayer
 #                                      use/info buttons) on top, 2x8 inventory grid
 #                                      below (10 unlocked + 6 locked). Drags as one.
 # Tools live on hardcoded keys 1-5 (Player.gd) until items + drag/drop land.
-# Bag slots are bound by index to fixed item ids (BAG_BINDINGS) for now.
+# Bag slot state (item_id + count per index) lives in the Inventory autoload;
+# HUD subscribes to Inventory.slot_changed and re-renders affected slots.
 
 @onready var avatar: Panel = $PlayerCard/HB/Avatar
 @onready var energy_bar: ProgressBar = $PlayerCard/HB/PlayerInfo/StaminaRow/StaminaBar
@@ -65,10 +66,9 @@ const TOOL_TINTS := {
 
 # Bag is a 2x8 grid (16 slots). Default 10 are unlocked; the last 6 are
 # locked placeholders (rendered translucent with an "x" mark) — unlock via
-# the bag-upgrade flow when it lands. Bindings are mutable so BagSlot.gd
-# drag/drop can rebind items between slots. When a save system exists,
-# this moves to a per-player Array persisted to disk.
-var BAG_BINDINGS: Array[String] = ["rock", "iron_ore", "copper_ore", "crop", "pickaxe_iron", "", "", "", "", "", "", "", "", "", "", ""]
+# the bag-upgrade flow when it lands. Slot state now lives in the
+# Inventory autoload (slots + counts + lock check); HUD just listens
+# to slot_changed and re-renders.
 const BAG_SLOT_COUNT := 16
 const BAG_UNLOCKED := 10  # slots 0..BAG_UNLOCKED-1 accept items; the rest are locked
 const LOG_CAP := 50  # max lines kept per channel; oldest trimmed first
@@ -152,13 +152,16 @@ func _wire_signals() -> void:
 	_player = get_tree().get_first_node_in_group("player")
 	if _player != null:
 		_player.tool_changed.connect(_on_tool_changed)
-		_player.inventory_changed.connect(_on_inventory_changed)
 		_on_tool_changed(_player.current_tool)
-		# Initial bag render — pull whatever's already in inventory.
-		for item_id in _player.inventory.keys():
-			_on_inventory_changed(item_id, _player.inventory[item_id])
 	else:
 		push_warning("HUD: no player found in 'player' group")
+
+	# Inventory subscription — re-render bag slots on every change.
+	Inventory.slot_changed.connect(_on_slot_changed)
+	# Prime: render current state of every slot.
+	for i in Inventory.SLOT_COUNT:
+		var s = Inventory.slot_at(i)
+		_on_slot_changed(i, s.item_id, s.count)
 
 	# Forge entities advertise themselves via the "forge" group. Wire each
 	# instance's interact_requested → ForgeUI so any forge in the scene
@@ -297,46 +300,11 @@ func _on_forge_interact(_forge: Node) -> void:
 	forge_ui.open(_player)
 
 
-func _on_inventory_changed(item_id: String, count: int) -> void:
-	var slot_index := BAG_BINDINGS.find(item_id)
-	if slot_index < 0:
-		return  # item id not bound to a bag slot
-	_render_bag_slot(slot_index, item_id, count)
-
-
-# Public API consumed by BagSlot.gd for drag/drop rebinding.
-func get_slot_item(slot_index: int) -> String:
-	if slot_index < 0 or slot_index >= BAG_BINDINGS.size():
-		return ""
-	return BAG_BINDINGS[slot_index]
-
-
-func is_slot_locked(slot_index: int) -> bool:
-	return slot_index < 0 or slot_index >= BAG_UNLOCKED
-
-
-# Swap two bag slots' bindings. Used by BagSlot._drop_data; never loses items
-# (always swap, even if target is empty).
-func swap_bag_slots(from_idx: int, to_idx: int) -> void:
-	if from_idx < 0 or to_idx < 0:
-		return
-	if from_idx >= BAG_BINDINGS.size() or to_idx >= BAG_BINDINGS.size():
-		return
-	if from_idx == to_idx:
-		return
-	var tmp := BAG_BINDINGS[from_idx]
-	BAG_BINDINGS[from_idx] = BAG_BINDINGS[to_idx]
-	BAG_BINDINGS[to_idx] = tmp
-	_render_bag_slot_by_index(from_idx)
-	_render_bag_slot_by_index(to_idx)
-
-
-func _render_bag_slot_by_index(idx: int) -> void:
-	var item_id: String = BAG_BINDINGS[idx]
-	var count := 0
-	if item_id != "" and _player != null:
-		count = _player.inventory.get(item_id, 0)
-	_render_bag_slot(idx, item_id, count)
+# Inventory.slot_changed handler — re-render the affected bag slot.
+# Replaces the old _on_inventory_changed which was keyed by item_id;
+# now we have a direct slot index from the autoload.
+func _on_slot_changed(index: int, item_id: String, count: int) -> void:
+	_render_bag_slot(index, item_id, count)
 
 
 func _render_bag_slot(slot_index: int, item_id: String, count: int) -> void:
