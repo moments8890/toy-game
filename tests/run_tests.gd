@@ -1978,6 +1978,79 @@ func _run_inventory_tests() -> void:
 		return ""
 	)
 
+	_run("Inventory.add_item lands in earliest empty unlocked slot", func():
+		Inventory.reset()
+		var ok: bool = Inventory.add_item("rock", 1)
+		if not ok: return "expected add_item to succeed"
+		var s = Inventory.slot_at(0)
+		if s.item_id != "rock" or s.count != 1:
+			return "expected slot 0 = (rock, 1), got (%s, %d)" % [s.item_id, s.count]
+		return ""
+	)
+
+	_run("Inventory.add_item bumps existing stack until stack_size", func():
+		Inventory.reset()
+		Inventory.add_item("rock", 1)
+		Inventory.add_item("rock", 4)
+		var s = Inventory.slot_at(0)
+		if s.item_id != "rock" or s.count != 5:
+			return "expected slot 0 = (rock, 5), got (%s, %d)" % [s.item_id, s.count]
+		if Inventory.slot_at(1).item_id != "":
+			return "slot 1 should be empty"
+		return ""
+	)
+
+	_run("Inventory.add_item spills into next slot when stack_size is exceeded", func():
+		Inventory.reset()
+		var def: ItemDef = ItemRegistry.get_def("rock")
+		var orig_size := def.stack_size
+		def.stack_size = 3
+		Inventory.add_item("rock", 5)
+		var s0 = Inventory.slot_at(0)
+		var s1 = Inventory.slot_at(1)
+		def.stack_size = orig_size
+		if s0.count != 3: return "slot 0 should be capped at 3, got %d" % s0.count
+		if s1.item_id != "rock" or s1.count != 2:
+			return "slot 1 should hold the 2 spillover, got (%s, %d)" % [s1.item_id, s1.count]
+		return ""
+	)
+
+	_run("Inventory.add_item returns false and logs when bag is full", func():
+		Inventory.reset()
+		# Fill all 10 unlocked with distinct fake ids — bypass the registry check
+		# by reaching into slots directly (we just need them to be non-empty
+		# with non-matching ids so add_item finds no home for "rock").
+		for i in 10:
+			var s = Inventory.slot_at(i)
+			s.item_id = "filler_%d" % i
+			s.count = 1
+		var ok: bool = Inventory.add_item("rock", 1)
+		if ok: return "expected add_item to fail when bag is full of distinct ids"
+		return ""
+	)
+
+	_run("Inventory.add_item ignores qty<=0 and empty item_id", func():
+		Inventory.reset()
+		Inventory.add_item("", 5)
+		Inventory.add_item("rock", 0)
+		Inventory.add_item("rock", -3)
+		if Inventory.slot_at(0).item_id != "":
+			return "slot 0 should still be empty"
+		return ""
+	)
+
+	_run("Inventory.add_item emits slot_changed per slot touched", func():
+		Inventory.reset()
+		var events: Array = []
+		var capture := func(i: int, id: String, n: int): events.append([i, id, n])
+		Inventory.slot_changed.connect(capture)
+		Inventory.add_item("rock", 1)
+		Inventory.slot_changed.disconnect(capture)
+		if events.size() != 1: return "expected 1 event, got %d" % events.size()
+		if events[0] != [0, "rock", 1]: return "wrong payload: %s" % [events[0]]
+		return ""
+	)
+
 
 # ── Economy tests (gold, sell loop) ──────────────────────────────────
 

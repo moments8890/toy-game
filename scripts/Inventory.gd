@@ -39,3 +39,52 @@ func slot_at(i: int) -> InventorySlot:
 
 func is_slot_locked(i: int) -> bool:
 	return i < 0 or i >= UNLOCKED
+
+
+# Add `qty` of `item_id` to the bag. Respects ItemDef.stack_size: tops
+# up existing stacks first, then falls back to the earliest empty
+# unlocked slot, capping each slot at stack_size. Returns true iff the
+# FULL requested qty landed somewhere. Returns false on any leftover
+# (bag full of distinct ids, or all matching slots at stack_size).
+# Emits slot_changed per slot touched.
+func add_item(item_id: String, qty: int = 1) -> bool:
+	if item_id == "" or qty <= 0:
+		return qty == 0
+	var def: ItemDef = ItemRegistry.get_def(item_id)
+	if def == null:
+		Log.system("inventory: unknown item %s" % item_id)
+		return false
+	var remaining := qty
+	# Pass 1: top up existing stacks
+	for i in UNLOCKED:
+		if remaining <= 0: break
+		var s: InventorySlot = slots[i]
+		if s.item_id == item_id and s.count < def.stack_size:
+			var delta: int = min(remaining, def.stack_size - s.count)
+			s.count += delta
+			remaining -= delta
+			slot_changed.emit(i, s.item_id, s.count)
+	# Pass 2: fill empty slots
+	for i in UNLOCKED:
+		if remaining <= 0: break
+		var s: InventorySlot = slots[i]
+		if s.item_id == "":
+			var take: int = min(remaining, def.stack_size)
+			s.item_id = item_id
+			s.count = take
+			remaining -= take
+			slot_changed.emit(i, s.item_id, s.count)
+	if remaining > 0:
+		Log.system("inventory: bag full — couldn't pick up %d %s" % [remaining, item_id])
+		return false
+	return true
+
+
+# Test/dev helper — clear all slots back to empty. Re-seed defaults
+# moves here in Task 6 when tools become ItemDef.tres files.
+func reset() -> void:
+	for i in SLOT_COUNT:
+		var s: InventorySlot = slots[i]
+		s.item_id = ""
+		s.count = 0
+		slot_changed.emit(i, "", 0)
