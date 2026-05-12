@@ -1704,6 +1704,29 @@ func _run_forge_recipe_tests() -> void:
 		return ""
 	)
 
+	_run("Forge ⭐-gate drives pickaxe_stone → pickaxe_iron via Inventory (post-migration e2e)", func():
+		# Default seed has pickaxe_stone in slot 4. Cross ⭐ threshold.
+		var threshold: int = Tuning.forge_star_threshold_pickaxe_stone
+		Stats.tool_uses["pickaxe_stone"] = threshold
+		# Seed materials in the bag.
+		Inventory.add_item("rock", 5)
+		Inventory.add_item("iron_ore", 5)
+		# Build a real player for try_craft.
+		var p = _new_real_player(0)
+		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
+		p.queue_free()
+		if not ok: return "try_craft returned false"
+		if Inventory.count_of("pickaxe_iron") != 1:
+			return "expected 1 pickaxe_iron, got %d" % Inventory.count_of("pickaxe_iron")
+		if Inventory.count_of("pickaxe_stone") != 0:
+			return "expected 0 pickaxe_stone after consumption, got %d" % Inventory.count_of("pickaxe_stone")
+		if Inventory.count_of("rock") != 2:
+			return "expected 2 rock leftover, got %d" % Inventory.count_of("rock")
+		if Inventory.count_of("iron_ore") != 2:
+			return "expected 2 iron_ore leftover, got %d" % Inventory.count_of("iron_ore")
+		return ""
+	)
+
 
 # ── Forge furniture entity (FORGE_DESIGN §2 Step 4a) ──
 
