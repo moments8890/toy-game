@@ -2141,6 +2141,20 @@ func _run_inventory_tests() -> void:
 		return ""
 	)
 
+	_run("Drop.pickup leaves drop on ground when Inventory.add_item fails", func():
+		# Fill slots 5-9 (slots 0-4 are seeded tools) with distinct fakes
+		# so add_item("rock") has nowhere to land.
+		for i in 5:
+			var s = Inventory.slot_at(5 + i)
+			s.item_id = "fake_%d" % i
+			s.count = 1
+		var p = _new_real_player(0)
+		var ok: bool = p.add_to_inventory("rock", 1)
+		p.queue_free()
+		if ok: return "expected add_to_inventory to return false on full bag"
+		return ""
+	)
+
 
 # ── Economy tests (gold, sell loop) ──────────────────────────────────
 

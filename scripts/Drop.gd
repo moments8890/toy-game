@@ -109,6 +109,11 @@ func _picked_up_by(player: Node) -> void:
 	if item_def == null:
 		queue_free()
 		return
-	if player.has_method("add_to_inventory"):
-		player.add_to_inventory(item_def.id, 1)
-	queue_free()
+	if not player.has_method("add_to_inventory"):
+		queue_free()
+		return
+	# Conditional despawn: if bag is full, leave the drop on the ground
+	# so the player can come back after clearing space.
+	var credited: bool = player.add_to_inventory(item_def.id, 1)
+	if credited:
+		queue_free()
