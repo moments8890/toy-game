@@ -334,7 +334,7 @@ BagSlot._drop_data → Inventory.swap_slots(from, to)
 - `add_item(item_id, 0)` / `add_item("", n)` → ignored, no emit.
 - `remove_from_slot(i, qty > count)` → clamps, returns actual removed. Slot empties cleanly.
 - `set_selection(i)` on locked / out-of-range → no-op.
-- `set_selection(i)` on empty unlocked slot → still selects; HeldBox empty, all 3 buttons hide.
+- `set_selection(i)` on empty unlocked slot → still selects; HeldBox empty; Use and Sell hide; InfoBtn stays visible per canonical rule.
 
 **Selection**
 
