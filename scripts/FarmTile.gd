@@ -228,14 +228,10 @@ func can_use_tool(tool_id: String) -> bool:
 # `owner_id` tags the drop spawned on a successful sickle harvest so the
 # right player gets the credit when MP returns. SP always passes 0.
 #
-# Energy gate: state validity is checked first (no point charging for a
-# no-op), then Stats.try_spend_for() pays the per-tool cost. If the
-# player is too tired the action no-ops with a system log.
+# No energy bookkeeping — ToolAction is the single funnel that spends
+# energy and emits "tool used" events. use_tool is a pure state mutator.
 func use_tool(tool_id: String, owner_id: int = 0) -> bool:
 	if not can_use_tool(tool_id):
-		return false
-	if not Stats.try_spend_for(tool_id):
-		Log.system("太累了 (%d/%d)" % [Stats.energy, Stats.max_energy])
 		return false
 	match tool_id:
 		"shovel":

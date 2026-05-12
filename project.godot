@@ -12,7 +12,7 @@ config_version=5
 
 config/name="lmzy"
 config/description="Steam-first 2D top-down multiplayer farming game (Godot spike)"
-run/main_scene="res://scenes/Main.tscn"
+run/main_scene="res://scenes/Manor.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 config/icon="res://icon.svg"
 
@@ -25,6 +25,7 @@ DropSystem="*res://scripts/DropSystem.gd"
 WorldClock="*res://scripts/WorldClock.gd"
 Stats="*res://scripts/Stats.gd"
 Recipes="*res://scripts/Recipes.gd"
+ToolAction="*res://scripts/ToolAction.gd"
 
 [display]
 

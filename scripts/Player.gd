@@ -254,14 +254,15 @@ func _apply_tool_to_target(target_world_pos: Variant) -> void:
 		_apply_to_farm_tile(pos)
 
 
-# Producers (MiningTile, FarmTile) own their drop spawning. Player just
-# triggers the action; credit happens later when Drop.pickup() lands.
+# Producers (MiningTile, FarmTile) own their drop spawning; energy spend
+# and the "did the swing land" event live in ToolAction. Player just
+# resolves the target and hands it to the mediator.
 func _apply_to_mining_tile(world_pos: Vector2) -> void:
 	var field := get_tree().get_first_node_in_group("mining_field")
 	if field == null: return
 	var tile = field.tile_at(world_pos)
 	if tile == null: return
-	tile.use_tool(current_tool, player_id)
+	ToolAction.try_use(self, current_tool, tile)
 
 
 func _apply_to_farm_tile(world_pos: Vector2) -> void:
@@ -269,4 +270,4 @@ func _apply_to_farm_tile(world_pos: Vector2) -> void:
 	if farm == null: return
 	var tile = farm.tile_at(world_pos)
 	if tile == null: return
-	tile.use_tool(current_tool, player_id)
+	ToolAction.try_use(self, current_tool, tile)
