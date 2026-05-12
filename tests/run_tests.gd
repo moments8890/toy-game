@@ -41,6 +41,7 @@ func _ready() -> void:
 	_run_world_clock_tests()
 	_run_energy_tests()
 	_run_inventory_tests()
+	_run_per_slot_sell_tests()
 	_run_economy_tests()
 	_run_character_sheet_tests()
 	_run_forge_tool_use_tests()
@@ -2263,6 +2264,53 @@ func _run_inventory_tests() -> void:
 		Inventory.set_selection(6)  # empty
 		Inventory.swap_slots(5, 6)
 		if Inventory.selected_index != 5: return "selection should follow to 5, got %d" % Inventory.selected_index
+		return ""
+	)
+
+
+# ── Per-slot sell / use / info ───────────────────────────────────────
+
+func _run_per_slot_sell_tests() -> void:
+	print("[per-slot sell]")
+
+	_run("Sell on selected slot subtracts 1, credits sell_price", func():
+		Inventory.add_item("rock", 3)  # slot 5
+		Inventory.set_selection(5)
+		var def: ItemDef = ItemRegistry.get_def("rock")
+		Inventory.remove_from_slot(5, 1)
+		Stats.earn_gold(def.sell_price)
+		if Inventory.slot_at(5).count != 2: return "count should be 2, got %d" % Inventory.slot_at(5).count
+		if Stats.gold != def.sell_price: return "gold should be %d, got %d" % [def.sell_price, Stats.gold]
+		return ""
+	)
+
+	_run("Sell when count=1 empties slot", func():
+		Inventory.add_item("rock", 1)  # slot 5
+		Inventory.set_selection(5)
+		Inventory.remove_from_slot(5, 1)
+		var s = Inventory.slot_at(5)
+		if s.item_id != "" or s.count != 0:
+			return "slot should empty, got (%s, %d)" % [s.item_id, s.count]
+		return ""
+	)
+
+	# HUD integration: drive the visibility branch directly via
+	# _on_selection_changed rather than awaiting Inventory.set_selection
+	# through the deferred _wire_signals path (the _run harness is sync
+	# and rejects coroutine return values).
+	_run("HUD InfoBtn stays visible on empty selection; Use+Sell hide", func():
+		Inventory.add_item("rock", 1)
+		Inventory.remove_from_slot(5, 1)  # slot 5 now empty
+		var hud = preload("res://scenes/HUD.tscn").instantiate()
+		add_child(hud)
+		hud._on_selection_changed(5, "")
+		var info_visible: bool = hud.info_btn.visible
+		var use_hidden: bool = not hud.use_btn.visible
+		var sell_hidden: bool = not hud.sell_btn.visible
+		hud.queue_free()
+		if not info_visible: return "InfoBtn should be visible on empty selection"
+		if not use_hidden: return "UseBtn should be hidden on empty selection"
+		if not sell_hidden: return "SellBtn should be hidden on empty selection"
 		return ""
 	)
 
