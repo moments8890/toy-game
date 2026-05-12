@@ -1,8 +1,10 @@
 # Per-Slot Sell + Bag Selection Model — Design
 
-**Status:** draft (2026-05-11)
+**Status:** draft (2026-05-11, codex-reviewed)
 **Scope:** unify Player.inventory + HUD.BAG_BINDINGS + Player.current_tool into a single Inventory autoload; introduce a selected-slot concept; surface per-slot Use / Info / Sell in the held-row
-**Budget:** ~3–4h
+**Recommended split:** two PRs.
+  - **PR 1 (unification + migration)** — Inventory autoload + migrate all current call sites (Player, HUD, BagSlot, Drop, Recipes, ForgeUI, Main, forge demos / e2e, demo_base, all tests). No selection UI yet; default selection = -1; existing `current_tool` semantics preserved via a `Inventory.selected_item_id()` shim until PR 2. Budget ~3h.
+  - **PR 2 (per-slot UX)** — Selection visual style, click-vs-drag detection, hotkey 1-8 + Esc, HeldBox mirroring, SellBtn node, Use/Info/Sell handlers, visibility gating, description field on ItemDef. Budget ~2h.
 **Predecessor:** gold v1 (partially shipped 2026-05-10) — `Stats.gold` API, sell_prices on 4 items, and CharacterSheet gold row already live. Bulk-sell trigger surface was reverted; this spec defines the per-slot replacement.
 
 ## Goal
@@ -29,6 +31,8 @@ After this spec lands:
 
 Stardew/Terraria pattern: one container holds slot order + per-slot counts + selected-index. UI is a view. The "held item" is literally `slots[selected]`. We're adopting that shape with an autoload (matches our existing `Stats` / `WorldClock` pattern) rather than a Player-owned child node.
 
+**Selection model: item-centric, not slot-centric.** Stardew/Terraria are slot-centric — `currentToolIndex` stays at 0 even if you drag the contents around. This spec deliberately diverges: when the player drags the selected item to a new slot, `selected_index` follows the item (see Data flow → Drag/drop). This was an explicit design choice during brainstorming: "I selected this item" is the user's mental model, not "I selected position 3." The trade-off is that `selected_index` can change without user-visible input (a drag side-effect). All callers must subscribe to `selection_changed` rather than caching the index.
+
 ## Data model
 
 ### New: `scripts/Inventory.gd` (autoload)
@@ -54,7 +58,7 @@ Public API:
 
 - `slot_at(i: int) -> InventorySlot`
 - `is_slot_locked(i: int) -> bool` — true if `i < 0 or i >= UNLOCKED`
-- `add_item(item_id: String, qty: int = 1) -> bool` — finds existing stack first; else first empty unlocked slot. Returns false if bag is full (all unlocked slots occupied by different items). Emits `slot_changed` on success.
+- `add_item(item_id: String, qty: int = 1) -> bool` — respects `ItemDef.stack_size`. Algorithm: while qty > 0, find an existing unlocked slot with `item_id == def.id AND count < def.stack_size` and top it up; if none, find the first empty unlocked slot and place a new partial stack there (capped at stack_size); repeat until qty exhausted or no slot available. Returns true iff the FULL requested qty landed somewhere. Returns false when any qty is left over (bag full or all slots of this id are at stack_size). Emits one `slot_changed` per slot touched. For `ItemDef.stack_size == 1` items (tools), a second instance always lands in a new slot.
 - `remove_from_slot(i: int, qty: int = 1) -> int` — clamps to current count; returns actually-removed. If count hits 0, sets `item_id = ""`. Emits `slot_changed`.
 - `swap_slots(a: int, b: int)` — no-op if either side locked or equal. Emits `slot_changed` for both. If `selected_index` is one end of the swap, it moves to the other end (selection follows item) and emits `selection_changed`.
 - `count_of(item_id: String) -> int` — sums counts across all slots holding that id (defensive; v1 only ever has one stack per id).
@@ -66,7 +70,7 @@ Public API:
 - `selected_is_tool() -> bool` — looks up ItemDef.category.
 - `reset()` — test helper. Clears slots, re-seeds defaults, clears selection, emits a `slot_changed` for every slot + a `selection_changed(-1, "")`.
 
-Default seed in `_ready()` (deferred so HUD has time to subscribe): slots 0-4 = `shovel`, `seed`, `water`, `sickle`, `pickaxe_iron` (count=1 each). Slots 5-9 empty (materials get bound on first pickup). Slots 10-15 locked.
+Default seed in `_ready()` (deferred so HUD has time to subscribe): slots 0-4 = `shovel`, `seed`, `water`, `sickle`, `pickaxe_stone` (count=1 each). **Note: stone, not iron** — the forge progression (`pickaxe_stone` → ⭐ → forge → `pickaxe_iron`) is the live vertical slice; seeding iron from frame 1 would bypass it and orphan the existing `pickaxe_stone.tres`. Slots 5-9 empty (materials get bound on first pickup). Slots 10-15 locked.
 
 ### Modified: `scripts/ItemDef.gd`
 
@@ -92,6 +96,15 @@ Removed:
 - `signal tool_changed(tool_id)` — HUD now subscribes to `Inventory.selection_changed` instead
 - `signal inventory_changed(item_id, count)` — HUD now subscribes to `Inventory.slot_changed`
 
+**Downstream consumers that read these fields/signals (and need migration in PR 1):**
+
+- `scripts/Recipes.gd` — references `pickaxe_stone` / `pickaxe_iron` ids by string; usage stays correct since the ids are unchanged, but any `current_pickaxe_tier` access (verify with grep) needs to read `Inventory.selected_item_id()` or fall back to "find a pickaxe_* in the bag."
+- `scripts/ForgeUI.gd` — invocation surface (interact_requested, recipe display) does not reference `current_tool` directly, but the "what tier do I have?" check needs to ask Inventory.
+- `scripts/Main.gd` — any debug/reticle code that reads `_player.current_tool` for highlight color or target dispatch.
+- `tests/demo_base.gd` — fake-player helper; replace `inventory` dict mutation with `Inventory.add_item` calls in test setup.
+- `tests/run_demo_forge.gd`, `tests/run_e2e_forge.gd` — test scaffolding may seed `Player.inventory` directly; migrate to `Inventory` API. Verify ⭐-gate scenario still drives `pickaxe_stone → pickaxe_iron` through the new Inventory.
+- Anything else `rg -n 'current_tool|current_pickaxe_tier|Player.inventory|inventory_changed|tool_changed|BAG_BINDINGS|swap_bag_slots' scripts tests scenes` surfaces. The plan must enumerate ALL hits, not estimate.
+
 Added / modified:
 
 - `func add_to_inventory(item_id, qty=1) -> bool` — pass-through to `Inventory.add_item`. Returns the bool so callers (Drop) can decide whether to despawn or leave the drop on the ground. Logs `+N item_id` on success; logs `"bag full — couldn't pick up %s"` on failure.
@@ -113,16 +126,20 @@ Added:
 
 - `@onready var sell_btn := $BagPanel/VB/HeldRow/SellBtn`
 - `_on_slot_changed(index, item_id, count)` — re-renders that slot (existing `_render_bag_slot` body, just driven by the new signal payload).
-- `_on_selection_changed(index, item_id)` — updates the visual selected style on the affected slot (clear previous, apply new), updates HeldBox icon + tooltip + StarBadge, updates `use_btn.visible` / `sell_btn.visible` / `info_btn.visible` based on the new selection.
+- `_on_selection_changed(index, item_id)` — updates HeldBox icon + tooltip + StarBadge, updates `use_btn.visible` / `sell_btn.visible` / `info_btn.visible` based on the new selection. **Does NOT touch the bag slot's panel style** — BagSlot owns that.
 - `_on_use_pressed` rewritten: read `Inventory.selected_slot()`. Null or empty → return. Dispatch by category: `tool` → `_player.swing_selected()`; `food_energy > 0` → `_player.eat_selected()`; else → no-op (button should be hidden anyway).
-- `_on_info_pressed` (new): logs `"%s — %s" % [def.display_name, def.description]` via `Log.system`.
+- `_on_info_pressed` (new): read selected slot. If null OR slot is empty (item_id == "") OR def is null → log `"empty slot"` and return. Else log `"%s — %s" % [def.display_name, def.description]` via `Log.system`. (Visibility logic shows InfoBtn whenever `selected_index != -1`, including for empty slots; the handler covers the empty-slot branch explicitly so there's no null deref.)
 - `_on_sell_pressed` (new): read selected slot. If null, empty, or `sell_price <= 0`: return. `Inventory.remove_from_slot(selected, 1)` + `Stats.earn_gold(price)` + log `"sold 1 %s for %dg"`.
 
 StarBadge driver: still listens to `Stats.tool_use_changed`, but the "is this the held tool?" check now compares against `Inventory.selected_item_id()` instead of `_held_tool`. `_refresh_star_badge()` reads `Inventory.selected_item_id()`.
 
 `TOOL_TEXTURES` and `TOOL_TINTS` tables on HUD: tints stay (per-tier visual distinction on bag icons + HeldBox). Textures table is now unused (HUD reads sprite from `ItemDef`). Removed.
 
-### Modified: `scripts/BagSlot.gd`
+### Modified: `scripts/BagSlot.gd` + `scenes/HUD.tscn` slot children
+
+**Critical: child controls must not eat pointer events.** Each BagSlot has children (`KeyLabel`, `Icon`, `CountLabel`, `LockLabel` for locked slots). In Godot 4, `Label` defaults to `MOUSE_FILTER_STOP` and `TextureRect` defaults to `MOUSE_FILTER_PASS`. With STOP children, mouse events on those areas of the slot never reach the parent Panel's `_gui_input` or `_get_drag_data` callbacks. Drag works today because BagSlot is `_get_drag_data` is on the Panel and the Icon is `visible=false` until an item lands; but click-detection at panel level needs explicit fix.
+
+Scene change: set `mouse_filter = 2` (MOUSE_FILTER_IGNORE) on every child of every BagSlot — `KeyLabel`, `Icon`, `CountLabel`, `LockLabel`. This is a HUD.tscn edit (one line per child node, ~32 lines across the 16 slots). Without this, click-vs-drag detection is unreliable in the icon/label hit-zones.
 
 Added click-vs-drag detection via `_gui_input` and a `_did_drag` flag:
 
@@ -149,7 +166,7 @@ Selected style: `add_theme_stylebox_override("panel", SELECTED_STYLE)` when this
 
 Style asset: new `assets/ui/styles/bag_slot_selected.tres` — distinct from `bag_slot_hover.tres` (thicker / brighter / different border color, exact treatment is a polish-pass concern; placeholder treatment for v1 = brighter border + slight background tint).
 
-Subscribes once in `_ready()` to `Inventory.selection_changed` so each slot updates its own style independent of HUD coordination.
+**Style ownership rule: BagSlot is the sole owner of its panel style override.** HUD does NOT touch slot panel styles. HUD only reads selection to update HeldBox / button visibility / log output. This avoids the "two listeners writing the same override" race condition codex flagged. BagSlot subscribes once in `_ready()` to `Inventory.selection_changed` and handles its own style swap.
 
 ### Modified: `scenes/HUD.tscn`
 
@@ -184,7 +201,13 @@ Existing `pickaxe_iron.tres` already has `category="tool"` — no change needed 
 
 ### New: input actions in `project.godot`
 
-`select_slot_1` … `select_slot_8` bound to KEY_1 … KEY_8 respectively. `clear_selection` bound to KEY_ESCAPE (additive — `ui_cancel` already exists for menu dismissal; this is a separate action so the two semantics stay separable). Format mirrors existing `toggle_character_sheet`.
+`select_slot_1` … `select_slot_8` bound to KEY_1 … KEY_8 respectively. `clear_selection` bound to KEY_ESCAPE. Format mirrors existing `toggle_character_sheet`.
+
+**Esc + modal coupling: handle in `_unhandled_input`, not polling.** The previous draft proposed polling `is_action_just_pressed("clear_selection")` in `Player._physics_process`, which would fire even when a modal (ForgeUI, CharacterSheet) is open and has its own Esc handler — pressing Esc to dismiss a panel would also clear bag selection. To prevent this:
+
+- Player switches the `clear_selection` check from `_physics_process` polling to `_unhandled_input(event)`. Modal UI nodes (ForgeUI, CharacterSheet) that consume Esc with `get_viewport().set_input_as_handled()` will block the event before it reaches Player's unhandled handler.
+- Verify CharacterSheet and ForgeUI already call `set_input_as_handled()` on Esc dismissal; if not, add it as part of PR 1's migration cleanup.
+- The hotkey `select_slot_N` actions stay in `_physics_process` polling (they're not modal-sensitive).
 
 The previous `Input.is_key_pressed(KEY_1..KEY_5)` polling in Player is removed.
 
@@ -378,7 +401,17 @@ BagSlot._drop_data → Inventory.swap_slots(from, to)
 4. Sell when count=1 empties slot, slot_changed emits (idx, "", 0).
 5. Sell on locked / out-of-range selection is no-op.
 
-**Update existing Player tests:** wherever a test sets `Player.inventory[x]` or asserts `Player.current_tool`, migrate to `Inventory` API. Estimate 6-10 small edits.
+**Update existing Player tests + forge tests:** wherever a test sets `Player.inventory[x]` or asserts `Player.current_tool` / `Player.current_pickaxe_tier`, migrate to `Inventory` API. The actual edit count must be enumerated in the plan from a fresh `rg` (codex's review identified `tests/demo_base.gd`, `tests/run_e2e_forge.gd`, `tests/run_demo_forge.gd`, and the existing forge/character-sheet sections of `tests/run_tests.gd` as call sites — the "6-10 small edits" estimate was too low).
+
+**New integration tests (PR 1, post-migration):**
+
+- `Forge ⭐-gate still drives pickaxe_stone → pickaxe_iron after migration` — seed Inventory with pickaxe_stone, simulate Stats.tool_use_changed crossing threshold, run forge recipe, assert pickaxe_iron appears in Inventory (replacing or in addition to pickaxe_stone per existing forge rules).
+- `Reticle / Main.gd target highlight reads from Inventory.selected_item_id() not Player.current_tool` — exercise the highlight code path with a selection.
+
+**New integration tests (PR 2, post-UX):**
+
+- `Esc inside ForgeUI dismisses ForgeUI without clearing bag selection` — open ForgeUI, select a bag slot, press Esc, assert ForgeUI hidden AND `Inventory.selected_index` unchanged. Validates the `_unhandled_input` + `set_input_as_handled` fix.
+- `Click on Icon child of BagSlot still selects via parent` — guards the `mouse_filter` scene change. Use the Godot input simulator to click in the icon's bounds.
 
 ### E2E (`tests/run_e2e_gold.gd` extended)
 
@@ -403,7 +436,7 @@ Replaces the credit-display-only smoke with the per-slot sell trigger surface:
 ## Out of scope (deferred)
 
 - "Sell entire stack" / shift-click sell multipliers. v1 ships one-unit-per-click.
-- Empty-bag-on-pickup full-bag handling beyond "log and skip" (e.g., dropping the picked-up item back on the ground). Drops today auto-pickup on contact; bag-full just means the credit fails silently.
+- Better bag-full UX (a visible toast, a "throw it back" animation, etc.). v1 ships the minimum: drop stays on ground, log message, player retries.
 - Tooltip / info panel UI for InfoBtn. v1 logs; popup panel is its own design.
 - Hotbar visual separation from inventory rows. Slots 1-8 are the de-facto hotbar; if a future polish pass wants a visual divider between row 1 (hotbar) and row 2 (overflow), it's purely a HUD.tscn restructure.
 - Save serialization of Inventory. The autoload's data is in-memory until a save system lands.
@@ -421,15 +454,35 @@ The new SellBtn honors the same contract as UseBtn / InfoBtn: default Godot styl
 - `assets/items/shovel.tres`, `seed.tres`, `water.tres`, `sickle.tres`
 - `assets/ui/styles/bag_slot_selected.tres`
 
-**Modified:**
+**Modified (PR 1 — unification + migration):**
 
-- `scripts/Player.gd` — remove inventory dict, current_tool, tool hotkey poll; add `add_to_inventory` pass-through, `eat_selected`, `swing_selected`; gate `_swing_tool`
-- `scripts/HUD.gd` — remove BAG_BINDINGS and tool_changed handlers; add sell_btn @onready, slot_changed/selection_changed handlers, three button handlers (Use rewritten, Info new, Sell new); StarBadge driver retargeted to Inventory.selected_item_id
-- `scripts/BagSlot.gd` — add click-vs-drag detection + selected style swap; subscribe to Inventory.selection_changed
+- `scripts/Player.gd` — remove inventory dict, current_tool, current_pickaxe_tier, tool hotkey poll, _eat_held; add `add_to_inventory` pass-through returning bool, `eat_selected`, `swing_selected`; gate `_swing_tool` on selected_is_tool
+- `scripts/HUD.gd` — remove BAG_BINDINGS, swap_bag_slots, get_slot_item, is_slot_locked, tool_changed handlers; add slot_changed/selection_changed handlers and the slot-render path through them
+- `scripts/BagSlot.gd` — replace `_hud` lookups with `Inventory` calls; same drag/drop semantics, just retargeted
+- `scripts/Drop.gd` — `_picked_up_by` becomes conditional on `add_to_inventory(...)` bool return; on false, drop stays on the ground
+- `scripts/Recipes.gd` — verify no stale `current_tool` references; migrate any to Inventory.selected_item_id
+- `scripts/ForgeUI.gd` — same
+- `scripts/Main.gd` — reticle / debug code: any `_player.current_tool` reads migrate to `Inventory.selected_item_id()`
+- `project.godot` — remove legacy KEY_1..5 polling references (the 1-8 selection actions land in PR 2)
+- `tests/demo_base.gd` — fake-player helpers: replace inventory dict mutation with Inventory.add_item / direct slot mutation in test setup
+- `tests/run_demo_forge.gd`, `tests/run_e2e_forge.gd` — same
+- `tests/run_tests.gd` — new `_run_inventory_tests` section; migrate existing Player/forge/character-sheet sections off `Player.inventory` / `Player.current_tool`; add the "forge ⭐-gate after migration" integration test
+- `tests/run_e2e_gold.gd` — verify still passes against the migrated API (no UX changes yet)
+
+**Modified (PR 2 — per-slot UX):**
+
+- `scripts/HUD.gd` — add sell_btn @onready; rewrite _on_use_pressed to dispatch by selection; add _on_info_pressed, _on_sell_pressed; visibility gating on Use/Info/Sell; HeldBox icon mirror
+- `scripts/BagSlot.gd` — add click-vs-drag detection (`_did_drag` flag + 4px threshold); add selected style swap; subscribe to Inventory.selection_changed
+- `scripts/Player.gd` — add 1-8 hotkey polling + `clear_selection` via `_unhandled_input`
 - `scripts/ItemDef.gd` — add `description: String` field
-- `scenes/HUD.tscn` — add SellBtn node under HeldRow
-- `project.godot` — add 8 `select_slot_N` input actions + `clear_selection` action; remove (or leave unused) the legacy KEY_1..5 polling references
-- `assets/items/rock.tres`, `iron_ore.tres`, `copper_ore.tres`, `crop.tres`, `pickaxe_stone.tres`, `pickaxe_iron.tres` — add description lines
-- `scripts/Drop.gd` — `_picked_up_by` becomes conditional: only `queue_free()` when `player.add_to_inventory(...)` returns true. On false the drop stays on the ground.
-- `tests/run_tests.gd` — new `_run_inventory_tests`, new `_run_per_slot_sell_tests`, migrate existing tests off `Player.inventory` / `Player.current_tool`
+- `scenes/HUD.tscn` — add SellBtn node under HeldRow; set `mouse_filter = 2` (IGNORE) on every BagSlot child (KeyLabel, Icon, CountLabel, LockLabel)
+- `project.godot` — add 8 `select_slot_N` actions + `clear_selection` action
+- `assets/items/*.tres` — add `description` lines on the 9 items
+- `tests/run_tests.gd` — new `_run_per_slot_sell_tests` section + the Esc/modal interaction test
 - `tests/run_e2e_gold.gd` — extend with per-slot click/keyboard/sell flow
+
+**New:**
+
+- `scripts/Inventory.gd` (PR 1) — autoload, see Data model section
+- `assets/items/shovel.tres`, `seed.tres`, `water.tres`, `sickle.tres` (PR 1 — needed for default seed)
+- `assets/ui/styles/bag_slot_selected.tres` (PR 2)
