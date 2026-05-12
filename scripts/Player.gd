@@ -87,6 +87,12 @@ func swing_selected() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	# Hotkeys 1-8: select the corresponding bag slot. Idempotent — pressing
+	# the same key when already selected doesn't deselect (mouse click does that).
+	for i in 8:
+		if Input.is_action_just_pressed("select_slot_%d" % (i + 1)):
+			Inventory.set_selection(i)
+
 	if is_acting:
 		velocity = Vector2.ZERO
 		return
@@ -110,6 +116,12 @@ func _physics_process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Esc clears bag selection. Lives in _unhandled_input (not polling) so
+	# modals like ForgeUI / CharacterSheet that consume Esc with
+	# set_input_as_handled() can prevent it from reaching here.
+	if event.is_action_pressed("clear_selection"):
+		Inventory.clear_selection()
+		return
 	if is_acting: return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var click_pos := get_global_mouse_position()
