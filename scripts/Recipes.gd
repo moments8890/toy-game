@@ -8,11 +8,8 @@ extends Node
 #
 # v1 ships only `pickaxe_iron`. Other tools' ladders are pure data adds —
 # the runner is tool-agnostic, distinguishing tool inputs from material
-# inputs via ItemDef.category ("tool" vs anything else). Tools currently
-# live on `Player.current_pickaxe_tier` (not in inventory yet), so the
-# consume path for tools special-cases the pickaxe family. When tools
-# become inventory items, replace the `_player_has_tool`/`_consume_tool`
-# branches with a plain inventory lookup.
+# inputs via ItemDef.category ("tool" vs anything else). Tools are
+# inventory items, so the tool-input gate is just `Inventory.count_of`.
 
 const RECIPES := {
 	"pickaxe_iron": {
@@ -86,19 +83,20 @@ func _is_tool_input(input_id: String) -> bool:
 	return def != null and def.category == "tool"
 
 
-# Whether `player` currently owns `tool_id`. v1 only models the pickaxe
-# family — other tool slots return false (no ladder ships in v1).
-func _player_has_tool(player: Node, tool_id: String) -> bool:
-	if tool_id.begins_with("pickaxe"):
-		return player.current_pickaxe_tier == tool_id
-	return false
+# Whether the bag currently holds `tool_id`. Works for any tool family
+# now that tools are inventory items.
+func _player_has_tool(_player: Node, tool_id: String) -> bool:
+	return Inventory.count_of(tool_id) > 0
 
 
-# Drop the consumed tool from the player's loadout. For pickaxes, the
-# tier slot is overwritten by _produce_output() in the same craft, so
-# nothing to clear here except the use-counter — a re-crafted instance
-# of this tool should start fresh at zero swings.
+# Drop the consumed tool from the bag and clear its use-counter so a
+# re-crafted instance starts fresh at zero swings.
 func _consume_tool(_player: Node, tool_id: String) -> void:
+	for i in Inventory.UNLOCKED:
+		var s = Inventory.slot_at(i)
+		if s.item_id == tool_id:
+			Inventory.remove_from_slot(i, 1)
+			break
 	Stats.tool_uses.erase(tool_id)
 
 
@@ -115,17 +113,11 @@ func _consume_material(_player: Node, item_id: String, qty: int) -> void:
 		remaining -= take
 
 
-# Hand the output to the player. Tools update the tier slot AND credit
-# inventory — the inventory line is the visible "you crafted it" beat
-# (bag slot pops, +1 log line). Materials skip the tier path and just
-# add to inventory.
+# Hand the output to the player. Tool tier state lives in Inventory now
+# — adding the crafted item is the whole story. `current_tool` is a
+# getter derived from selection, so if the player has the new pickaxe
+# selected the wielded id updates automatically; otherwise the bag pop
+# is the visible "you crafted it" beat and they can re-select if they
+# want to wield the new tier.
 func _produce_output(player: Node, output: String) -> void:
-	var def: ItemDef = ItemRegistry.get_def(output)
-	if def != null and def.category == "tool" and output.begins_with("pickaxe"):
-		player.current_pickaxe_tier = output
-		# If the player is actively holding a pickaxe, re-equip to the
-		# new tier so the held-tool widget refreshes immediately.
-		if player.current_tool.begins_with("pickaxe"):
-			player.current_tool = output
-			player.tool_changed.emit(output)
 	player.add_to_inventory(output)

@@ -507,7 +507,7 @@ func _new_player(id: int = 0) -> FakePlayer:
 
 
 # Real Player instance from the production scene. Used by tests that
-# exercise Player methods (eat_one_food, etc.) — FakePlayer is too thin.
+# exercise Player methods (eat_selected, etc.) — FakePlayer is too thin.
 func _new_real_player(id: int = 0) -> Node2D:
 	var p = PlayerScene.instantiate()
 	add_child(p)
@@ -950,15 +950,24 @@ func _run_energy_tests() -> void:
 		return ""
 	)
 
-	_run("Player.eat_one_food consumes a food item and gains energy", func():
+	_run("Player.eat_selected consumes the selected food slot and gains energy", func():
 		var p = _new_real_player(0)
-		Inventory.add_item("crop", 2)
+		Inventory.add_item("crop", 2)  # lands in slot 5 (first empty after tools)
 		Stats.energy = 50
-		var ok: bool = p.eat_one_food()
+		# Find the slot the crop landed in and select it.
+		var crop_slot := -1
+		for i in Inventory.UNLOCKED:
+			var s = Inventory.slot_at(i)
+			if s.item_id == "crop":
+				crop_slot = i
+				break
+		Inventory.set_selection(crop_slot)
+		var ok: bool = p.eat_selected()
 		var post_energy := Stats.energy
 		var post_count: int = Inventory.count_of("crop")
 		p.queue_free()
-		if not ok: return "eat_one_food returned false but inventory had food"
+		if crop_slot < 0: return "test setup: crop didn't land in any slot"
+		if not ok: return "eat_selected returned false but the selected slot held food"
 		if post_count != 1: return "expected crop=1 after eating, got %d" % post_count
 		var def: ItemDef = ItemRegistry.get_def("crop")
 		var expected := 50 + def.food_energy
@@ -967,17 +976,30 @@ func _run_energy_tests() -> void:
 		return ""
 	)
 
-	_run("Player.eat_one_food returns false when no food in inventory", func():
+	_run("Player.eat_selected returns false when selection isn't food", func():
 		var p = _new_real_player(0)
-		# _run already reset Inventory to seeded defaults (slots 0-4 = tools,
-		# no crop). Tools have food_energy=0 so eat_one_food returns false.
-		Inventory.add_item("rock", 5)
+		# Seeded defaults put a shovel in slot 0 (food_energy=0). Select it
+		# and confirm eat_selected refuses to consume a non-food tool.
+		Inventory.set_selection(0)
 		Stats.energy = 30
-		var ok: bool = p.eat_one_food()
+		var ok: bool = p.eat_selected()
 		var post_energy := Stats.energy
 		p.queue_free()
 		if ok: return "expected false, got true"
-		if post_energy != 30: return "energy changed despite no food"
+		if post_energy != 30: return "energy changed despite non-food selection"
+		return ""
+	)
+
+	_run("Player.eat_selected returns false when no slot selected", func():
+		var p = _new_real_player(0)
+		Inventory.add_item("crop", 1)  # food is in the bag but unselected
+		Inventory.clear_selection()
+		Stats.energy = 30
+		var ok: bool = p.eat_selected()
+		var post_energy := Stats.energy
+		p.queue_free()
+		if ok: return "expected false when no selection, got true"
+		if post_energy != 30: return "energy changed despite no selection"
 		return ""
 	)
 
@@ -987,6 +1009,14 @@ func _run_energy_tests() -> void:
 	_run("drain → too-tired → eat → recover → swing again", func():
 		var p = _new_real_player(0)
 		Inventory.add_item("crop", 1)  # one bite in pocket
+		# Locate + select the crop slot so eat_selected can act on it.
+		var crop_slot := -1
+		for i in Inventory.UNLOCKED:
+			var s = Inventory.slot_at(i)
+			if s.item_id == "crop":
+				crop_slot = i
+				break
+		Inventory.set_selection(crop_slot)
 		# Cap energy at exactly the cost of one shovel so the second swing
 		# blocks deterministically. Reset() inside _run already brought
 		# us to 100/100; clamp down to 1 here.
@@ -1005,7 +1035,7 @@ func _run_energy_tests() -> void:
 		var energy_after_blocked: int = Stats.energy
 		var state_blocked = t2.state
 
-		var ate: bool = p.eat_one_food()
+		var ate: bool = p.eat_selected()
 		var energy_after_eat: int = Stats.energy
 		var crop_after_eat: int = Inventory.count_of("crop")
 
@@ -1028,7 +1058,7 @@ func _run_energy_tests() -> void:
 		if state_blocked != FarmTileGd.State.EMPTY:
 			return "second tile should remain EMPTY when blocked, got %d" % state_blocked
 
-		if not ate: return "eat_one_food returned false but a crop was in inventory"
+		if not ate: return "eat_selected returned false but a crop was in inventory"
 		if crop_after_eat != 0:
 			return "expected crop=0 after eating, got %d" % crop_after_eat
 
@@ -1511,12 +1541,15 @@ func _run_forge_recipe_tests() -> void:
 		Stats.tool_uses["pickaxe_stone"] = Tuning.forge_star_threshold_pickaxe_stone
 		Stats.energy = 100
 		var energy_before := Stats.energy
+		var stone_before: int = Inventory.count_of("pickaxe_stone")
 		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
-		var tier_after: String = p.current_pickaxe_tier
+		var stone_after: int = Inventory.count_of("pickaxe_stone")
+		var iron_after: int = Inventory.count_of("pickaxe_iron")
 		var energy_after := Stats.energy
 		p.queue_free()
 		if ok: return "try_craft should fail without materials"
-		if tier_after != "pickaxe_stone": return "tier mutated despite failure: %s" % tier_after
+		if stone_after != stone_before: return "pickaxe_stone consumed despite failure: %d→%d" % [stone_before, stone_after]
+		if iron_after != 0: return "pickaxe_iron produced despite failure: %d" % iron_after
 		if energy_after != energy_before: return "energy spent despite failure"
 		return ""
 	)
@@ -1528,13 +1561,16 @@ func _run_forge_recipe_tests() -> void:
 		Stats.energy = 100
 		# tool_uses["pickaxe_stone"] left at 0 — not starred.
 		var rock_before: int = Inventory.count_of("rock")
+		var stone_before: int = Inventory.count_of("pickaxe_stone")
 		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
 		var rock_after: int = Inventory.count_of("rock")
-		var tier_after: String = p.current_pickaxe_tier
+		var stone_after: int = Inventory.count_of("pickaxe_stone")
+		var iron_after: int = Inventory.count_of("pickaxe_iron")
 		p.queue_free()
 		if ok: return "try_craft should fail when stone pickaxe not ⭐"
 		if rock_after != rock_before: return "rock consumed despite failure"
-		if tier_after != "pickaxe_stone": return "tier upgraded despite failure"
+		if stone_after != stone_before: return "pickaxe_stone consumed despite failure"
+		if iron_after != 0: return "pickaxe_iron produced despite failure"
 		return ""
 	)
 
@@ -1585,14 +1621,19 @@ func _run_forge_recipe_tests() -> void:
 		return ""
 	)
 
-	_run("try_craft success upgrades current_pickaxe_tier to output", func():
+	_run("try_craft success swaps pickaxe_stone for pickaxe_iron in the bag", func():
 		var p: Node2D = stage_ready_player.call()
+		var stone_before: int = Inventory.count_of("pickaxe_stone")
 		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
-		var tier: String = p.current_pickaxe_tier
+		var stone_after: int = Inventory.count_of("pickaxe_stone")
+		var iron_after: int = Inventory.count_of("pickaxe_iron")
 		p.queue_free()
 		if not ok: return "try_craft should succeed"
-		if tier != "pickaxe_iron":
-			return "expected current_pickaxe_tier=pickaxe_iron, got %s" % tier
+		if stone_before <= 0: return "test setup: expected pickaxe_stone in bag before craft"
+		if stone_after != stone_before - 1:
+			return "expected pickaxe_stone delta=-1, got %d→%d" % [stone_before, stone_after]
+		if iron_after != 1:
+			return "expected pickaxe_iron=1 after craft, got %d" % iron_after
 		return ""
 	)
 
@@ -1607,38 +1648,20 @@ func _run_forge_recipe_tests() -> void:
 		return ""
 	)
 
-	_run("try_craft success refreshes current_tool when holding the old pickaxe", func():
+	_run("try_craft success leaves the selection alone (no auto-re-equip)", func():
 		var p: Node2D = stage_ready_player.call()
-		# Equip the pickaxe — pressing "5" resolves to the tier.
-		p._set_tool("pickaxe")
-		if p.current_tool != "pickaxe_stone":
-			p.queue_free()
-			return "test setup: expected current_tool=pickaxe_stone, got %s" % p.current_tool
-		var emissions: Array = []
-		var cb := func(tid: String): emissions.append(tid)
-		p.tool_changed.connect(cb)
+		# Select pickaxe_stone (slot 4 from default seed). After craft, the
+		# stone is gone from the bag; the selection index doesn't move — it
+		# now points at whatever's at slot 4 (iron landed there via the
+		# top-up pass since the slot was emptied first).
+		Inventory.set_selection(4)
+		var selected_before: int = Inventory.selected_index
 		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
-		p.tool_changed.disconnect(cb)
-		var current_after: String = p.current_tool
+		var selected_after: int = Inventory.selected_index
 		p.queue_free()
 		if not ok: return "try_craft should succeed"
-		if current_after != "pickaxe_iron":
-			return "expected current_tool=pickaxe_iron after upgrade, got %s" % current_after
-		if not emissions.has("pickaxe_iron"):
-			return "tool_changed should have emitted with pickaxe_iron"
-		return ""
-	)
-
-	_run("try_craft success does NOT swap current_tool when not holding a pickaxe", func():
-		var p: Node2D = stage_ready_player.call()
-		# Holding shovel — tier upgrade shouldn't force-equip the iron.
-		p._set_tool("shovel")
-		var ok: bool = Recipes.try_craft("pickaxe_iron", p)
-		var current_after: String = p.current_tool
-		p.queue_free()
-		if not ok: return "try_craft should succeed"
-		if current_after != "shovel":
-			return "expected current_tool to stay 'shovel', got %s" % current_after
+		if selected_after != selected_before:
+			return "selected_index moved unexpectedly: %d → %d" % [selected_before, selected_after]
 		return ""
 	)
 
@@ -1807,11 +1830,11 @@ func _run_forge_ui_tests() -> void:
 		Stats.energy = 100
 		ui.open(p)
 		ui.press_craft("pickaxe_iron")
-		var tier_after: String = p.current_pickaxe_tier
+		var iron_after: int = Inventory.count_of("pickaxe_iron")
 		ui.queue_free()
 		p.queue_free()
-		if tier_after != "pickaxe_iron":
-			return "Craft button should have crafted pickaxe_iron; tier=%s" % tier_after
+		if iron_after != 1:
+			return "Craft button should have produced pickaxe_iron in the bag; got %d" % iron_after
 		return ""
 	)
 

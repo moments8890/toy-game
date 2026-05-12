@@ -150,10 +150,7 @@ func _use_tool_on_tile(tool_name: String, tile_x: int, tile_y: int) -> void:
 	await _walk_to(stand_pos)
 	await _wait(0.15)
 
-	if player.has_method("_set_tool"):
-		player._set_tool(tool_name)
-	else:
-		player.current_tool = tool_name
+	_select_tool(tool_name)
 
 	player._swing_tool(target)
 	await _wait(0.45)
@@ -168,13 +165,23 @@ func _pickaxe_at(target_world_pos: Vector2) -> void:
 	await _walk_to(stand_pos)
 	await _wait(0.15)
 
-	if player.has_method("_set_tool"):
-		player._set_tool("pickaxe")
-	else:
-		player.current_tool = "pickaxe"
+	_select_tool("pickaxe")
 
 	player._swing_tool(target_world_pos)
 	await _wait(0.45)
+
+
+# Pick a bag slot holding the named tool and make it the selected slot.
+# "pickaxe" matches whatever pickaxe tier the player owns (stone or iron),
+# mirroring the old _set_tool("pickaxe") tier-aware behavior. Other names
+# match by exact item_id. No-op when no slot holds the tool.
+func _select_tool(tool_name: String) -> void:
+	for i in Inventory.UNLOCKED:
+		var s = Inventory.slot_at(i)
+		if s == null: continue
+		if s.item_id == tool_name or (tool_name == "pickaxe" and s.item_id.begins_with("pickaxe")):
+			Inventory.set_selection(i)
+			return
 
 
 # Walk through a small region and let walk-over auto-pickup do its work.

@@ -118,8 +118,10 @@ func _on_energy_changed(value: int, max_value: int) -> void:
 func _on_use_pressed() -> void:
 	if _player == null:
 		return
-	if not _player.eat_one_food():
-		Log.system("nothing to eat — bag has no food items")
+	# v1 Use button = eat the selected slot if it's food. Full per-category
+	# dispatch (tool→swing, food→eat) lands in Task 26.
+	if not _player.eat_selected():
+		Log.system("nothing to eat — selected slot isn't food")
 
 
 func _on_minute_tick(h: int, m: int) -> void:
@@ -150,11 +152,11 @@ func _on_held_action(action: String) -> void:
 
 func _wire_signals() -> void:
 	_player = get_tree().get_first_node_in_group("player")
-	if _player != null:
-		_player.tool_changed.connect(_on_tool_changed)
-		_on_tool_changed(_player.current_tool)
-	else:
+	if _player == null:
 		push_warning("HUD: no player found in 'player' group")
+	# Held-tool widget will be driven by Inventory.selection_changed in
+	# Task 26. For now, prime from whatever's selected (likely nothing).
+	_on_tool_changed(Inventory.selected_item_id())
 
 	# Inventory subscription — re-render bag slots on every change.
 	Inventory.slot_changed.connect(_on_slot_changed)

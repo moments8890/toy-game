@@ -2,8 +2,9 @@ extends CharacterBody2D
 
 # Solo graybox player — farming + mining.
 # Movement: WASD/arrows/gamepad left stick.
-# Tools: 1=shovel, 2=seed, 3=water, 4=sickle, 5=pickaxe.
-# Use tool: SPACE / left mouse click.
+# Wielding: whatever bag slot is currently selected (Inventory.selected_index).
+#   Tools (category == "tool") swing on SPACE / left-click.
+# Hotkey 1-8 → bag slot selection lands in Task 20.
 # (Gold/sell deferred to ECONOMICS_DESIGN.md.)
 
 const SPEED := 180.0
@@ -17,35 +18,16 @@ const STRIKE_AT := 0.5
 
 enum Dir { DOWN, LEFT, RIGHT, UP }
 
-# TOOLS holds slot families for hotkey mapping (1-5). The pickaxe slot is
-# tier-aware: pressing 5 selects whichever pickaxe tier is currently equipped
-# (`current_pickaxe_tier`), so `current_tool` ends up holding the
-# tier-specific id ("pickaxe_stone" or "pickaxe_iron"). Per FORGE_DESIGN §2
-# Step 1 + §2.5 (tool-agnostic forge code keyed by tool_id strings).
-const TOOLS := ["shovel", "seed", "water", "sickle", "pickaxe"]
-const TOOL_KEYS := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]
-
-# Per-tool sprite. Sprite2D is bottom-center anchored (centered=false +
-# offset Y=-28) so rotation pivots around the player's grip point.
-# Swap in real art by replacing these PNGs (the hoe PNG is the current
-# graybox stand-in for the shovel; both pickaxe tiers share the graybox
-# pickaxe sprite until iron-pickaxe art lands).
-const TOOL_TEXTURES := {
-	"shovel":        preload("res://assets/tools_graybox/tool_hoe.png"),
-	"seed":          preload("res://assets/tools_graybox/tool_seed.png"),
-	"water":         preload("res://assets/tools_graybox/tool_water.png"),
-	"sickle":        preload("res://assets/tools_graybox/tool_sickle.png"),
-	"pickaxe_stone": preload("res://assets/tools_graybox/tool_pickaxe.png"),
-	"pickaxe_iron":  preload("res://assets/tools_graybox/tool_pickaxe.png"),
-}
-
 var facing: Dir = Dir.DOWN
 var is_acting := false
-var current_tool := "shovel"
-# Equipped pickaxe tier — pressing 5 selects this. Forge crafting flips
-# this to "pickaxe_iron" when the iron recipe lands; for now stone is the
-# only tier the player owns. Per FORGE_DESIGN §2 Step 1.
-var current_pickaxe_tier: String = "pickaxe_stone"
+# current_tool is derived from the selected bag slot. Returns "" when
+# nothing's selected or the selection isn't a tool. Read-only — to
+# change the wielded tool, call Inventory.set_selection().
+var current_tool: String:
+	get:
+		if Inventory.selected_is_tool():
+			return Inventory.selected_item_id()
+		return ""
 # Multiplayer-aware: every drop carries an owner_id; SP always uses 0.
 # When MP returns, this gets set per-player at join time.
 var player_id: int = 0
@@ -54,16 +36,13 @@ var player_id: int = 0
 # strike will hit (whether faced or clicked). Only meaningful while
 # is_acting; ignore otherwise.
 var action_target_pos: Vector2 = Vector2.ZERO
-# Edge-trigger flag for the eat hotkey so a held key fires once per press.
-var _eat_held := false
-
-signal tool_changed(tool_id: String)
 
 
 func _ready() -> void:
 	add_to_group("player")
-	_apply_tool_texture()
-	tool_changed.emit(current_tool)
+	# Tool sprite is set on every swing from the selected ItemDef.
+	# Initial visibility: hidden (nothing selected yet).
+	tool_node.visible = false
 	_update_facing_marker()
 
 
@@ -85,35 +64,29 @@ func add_to_inventory(item_id: String, quantity: int = 1) -> bool:
 	return true
 
 
-# Consume one food item from inventory and gain its food_energy. Picks
-# the first slot whose ItemDef.food_energy > 0. Returns true if something
-# was eaten. PR 2 changes this to "eat the SELECTED slot if food"; in
-# PR 1 it still picks the first food anywhere in the bag.
-func eat_one_food() -> bool:
-	for i in Inventory.UNLOCKED:
-		var s = Inventory.slot_at(i)
-		if s.item_id == "" or s.count <= 0:
-			continue
-		var def: ItemDef = ItemRegistry.get_def(s.item_id)
-		if def == null or def.food_energy <= 0:
-			continue
-		Inventory.remove_from_slot(i, 1)
-		Stats.gain(def.food_energy)
-		Log.system("ate %s (+%d energy → %d/%d)" % [def.display_name, def.food_energy, Stats.energy, Stats.max_energy])
-		return true
-	return false
+# Eat the SELECTED slot if it's food. Returns whether anything was
+# eaten. The HUD Use button calls this when the selected item has
+# food_energy > 0; otherwise the button is hidden.
+func eat_selected() -> bool:
+	var s = Inventory.selected_slot()
+	if s == null or s.item_id == "" or s.count <= 0:
+		return false
+	var def: ItemDef = ItemRegistry.get_def(s.item_id)
+	if def == null or def.food_energy <= 0:
+		return false
+	Inventory.remove_from_slot(Inventory.selected_index, 1)
+	Stats.gain(def.food_energy)
+	Log.system("ate %s (+%d energy → %d/%d)" % [def.display_name, def.food_energy, Stats.energy, Stats.max_energy])
+	return true
+
+
+# Public entry point for the HUD Use button when the selection is a tool.
+# Just calls the existing swing path — same as SPACE / left-click.
+func swing_selected() -> void:
+	_swing_tool()
 
 
 func _physics_process(_delta: float) -> void:
-	for i in TOOL_KEYS.size():
-		if Input.is_key_pressed(TOOL_KEYS[i]):
-			_set_tool(TOOLS[i])
-	if Input.is_key_pressed(KEY_E) and not _eat_held:
-		_eat_held = true
-		eat_one_food()
-	elif not Input.is_key_pressed(KEY_E):
-		_eat_held = false
-
 	if is_acting:
 		velocity = Vector2.ZERO
 		return
@@ -174,26 +147,16 @@ func _update_facing_marker() -> void:
 	facing_marker.color = color
 
 
-func _set_tool(tool_id: String) -> void:
-	# Pickaxe slot is tier-aware: pressing 5 (TOOLS[4] = "pickaxe") resolves
-	# to whatever pickaxe tier is currently equipped. Other tools map 1:1.
-	var resolved := tool_id
-	if tool_id == "pickaxe":
-		resolved = current_pickaxe_tier
-	if current_tool == resolved: return
-	current_tool = resolved
-	_apply_tool_texture()
-	tool_changed.emit(current_tool)
-
-
-func _apply_tool_texture() -> void:
-	var tex: Texture2D = TOOL_TEXTURES.get(current_tool)
-	if tex != null:
-		tool_node.texture = tex
-
-
 func _swing_tool(target_world_pos: Variant = null) -> void:
+	if not Inventory.selected_is_tool():
+		return  # no tool selected — silent no-op
 	is_acting = true
+	# Pull the held-tool sprite fresh from the selected ItemDef so the
+	# visual matches whichever bag slot the player just selected.
+	var item_id := Inventory.selected_item_id()
+	var def: ItemDef = ItemRegistry.get_def(item_id)
+	if def != null and def.sprite != null:
+		tool_node.texture = def.sprite
 	var dir := _facing_offset()
 	# Resolve the strike target up-front so the reticle and the eventual
 	# _apply_tool_to_target call agree on which cell is being hit.

@@ -155,7 +155,7 @@ func _can_craft(recipe_id: String) -> bool:
 		var qty: int = int(recipe["inputs"][input_id])
 		var def: ItemDef = ItemRegistry.get_def(input_id)
 		if def != null and def.category == "tool":
-			if input_id.begins_with("pickaxe") and _player.current_pickaxe_tier != input_id:
+			if input_id.begins_with("pickaxe") and Inventory.count_of(input_id) == 0:
 				return false
 		else:
 			if Inventory.count_of(input_id) < qty:
