@@ -40,6 +40,7 @@ func _ready() -> void:
 	_run_drop_tests()
 	_run_world_clock_tests()
 	_run_energy_tests()
+	_run_inventory_tests()
 	_run_economy_tests()
 	_run_character_sheet_tests()
 	_run_forge_tool_use_tests()
@@ -1947,6 +1948,33 @@ func _run_forge_polish_tests() -> void:
 		hud.queue_free()
 		if idx < 0: return "BAG_BINDINGS should include pickaxe_iron"
 		if idx >= unlocked: return "pickaxe_iron binding sits in a locked slot (%d of %d unlocked)" % [idx, unlocked]
+		return ""
+	)
+
+
+# ── Inventory tests (slots, selection, stacks) ──────────────────────
+
+func _run_inventory_tests() -> void:
+	print("[inventory]")
+
+	_run("Inventory._ready sizes slots to SLOT_COUNT, all empty", func():
+		if Inventory.slots.size() != Inventory.SLOT_COUNT:
+			return "expected %d slots, got %d" % [Inventory.SLOT_COUNT, Inventory.slots.size()]
+		for i in Inventory.SLOT_COUNT:
+			var s = Inventory.slot_at(i)
+			if s == null: return "slot_at(%d) returned null" % i
+			if s.item_id != "": return "slot %d non-empty: %s" % [i, s.item_id]
+			if s.count != 0: return "slot %d count != 0: %d" % [i, s.count]
+		return ""
+	)
+
+	_run("Inventory.is_slot_locked is true for indices >= UNLOCKED", func():
+		for i in Inventory.UNLOCKED:
+			if Inventory.is_slot_locked(i): return "slot %d should be unlocked" % i
+		for i in range(Inventory.UNLOCKED, Inventory.SLOT_COUNT):
+			if not Inventory.is_slot_locked(i): return "slot %d should be locked" % i
+		if not Inventory.is_slot_locked(-1): return "negative index should be locked"
+		if not Inventory.is_slot_locked(Inventory.SLOT_COUNT): return "out-of-range should be locked"
 		return ""
 	)
 
