@@ -158,7 +158,7 @@ func _can_craft(recipe_id: String) -> bool:
 			if input_id.begins_with("pickaxe") and _player.current_pickaxe_tier != input_id:
 				return false
 		else:
-			if int(_player.inventory.get(input_id, 0)) < qty:
+			if Inventory.count_of(input_id) < qty:
 				return false
 	return true
 
