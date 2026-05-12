@@ -362,6 +362,14 @@ size_flags_vertical = 4
 theme_override_font_sizes/font_size = 9
 text = "info"
 
+[node name="SellBtn" type="Button" parent="BagPanel/VB/HeldRow"]
+visible = false
+custom_minimum_size = Vector2(36, 22)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 9
+text = "sell"
+
 [node name="HB" type="GridContainer" parent="BagPanel/VB"]
 layout_mode = 2
 theme_override_constants/h_separation = 4
@@ -376,6 +384,7 @@ script = ExtResource("4_bagslot")
 
 [node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot1"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 3.0
 offset_top = 1.0
 offset_right = 24.0
@@ -386,6 +395,7 @@ text = "1"
 
 [node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot1"]
 visible = false
+mouse_filter = 2
 layout_mode = 0
 offset_left = 8.0
 offset_top = 8.0
@@ -396,6 +406,7 @@ stretch_mode = 5
 
 [node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot1"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 24.0
 offset_top = 32.0
 offset_right = 45.0
@@ -412,6 +423,7 @@ script = ExtResource("4_bagslot")
 
 [node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot2"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 3.0
 offset_top = 1.0
 offset_right = 24.0
@@ -422,6 +434,7 @@ text = "2"
 
 [node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot2"]
 visible = false
+mouse_filter = 2
 layout_mode = 0
 offset_left = 8.0
 offset_top = 8.0
@@ -432,6 +445,7 @@ stretch_mode = 5
 
 [node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot2"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 24.0
 offset_top = 32.0
 offset_right = 45.0
@@ -448,6 +462,7 @@ script = ExtResource("4_bagslot")
 
 [node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot3"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 3.0
 offset_top = 1.0
 offset_right = 24.0
@@ -458,6 +473,7 @@ text = "3"
 
 [node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot3"]
 visible = false
+mouse_filter = 2
 layout_mode = 0
 offset_left = 8.0
 offset_top = 8.0
@@ -468,6 +484,7 @@ stretch_mode = 5
 
 [node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot3"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 24.0
 offset_top = 32.0
 offset_right = 45.0
@@ -484,6 +501,7 @@ script = ExtResource("4_bagslot")
 
 [node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot4"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 3.0
 offset_top = 1.0
 offset_right = 24.0
@@ -494,6 +512,7 @@ text = "4"
 
 [node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot4"]
 visible = false
+mouse_filter = 2
 layout_mode = 0
 offset_left = 8.0
 offset_top = 8.0
@@ -504,6 +523,7 @@ stretch_mode = 5
 
 [node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot4"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 24.0
 offset_top = 32.0
 offset_right = 45.0
@@ -520,6 +540,7 @@ script = ExtResource("4_bagslot")
 
 [node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot5"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 3.0
 offset_top = 1.0
 offset_right = 24.0
@@ -530,6 +551,7 @@ text = "5"
 
 [node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot5"]
 visible = false
+mouse_filter = 2
 layout_mode = 0
 offset_left = 8.0
 offset_top = 8.0
@@ -540,6 +562,7 @@ stretch_mode = 5
 
 [node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot5"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 24.0
 offset_top = 32.0
 offset_right = 45.0
@@ -556,6 +579,7 @@ script = ExtResource("4_bagslot")
 
 [node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot6"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 3.0
 offset_top = 1.0
 offset_right = 24.0
@@ -566,6 +590,7 @@ text = "6"
 
 [node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot6"]
 visible = false
+mouse_filter = 2
 layout_mode = 0
 offset_left = 8.0
 offset_top = 8.0
@@ -576,6 +601,7 @@ stretch_mode = 5
 
 [node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot6"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 24.0
 offset_top = 32.0
 offset_right = 45.0
@@ -592,6 +618,7 @@ script = ExtResource("4_bagslot")
 
 [node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot7"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 3.0
 offset_top = 1.0
 offset_right = 24.0
@@ -602,6 +629,7 @@ text = "7"
 
 [node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot7"]
 visible = false
+mouse_filter = 2
 layout_mode = 0
 offset_left = 8.0
 offset_top = 8.0
@@ -612,6 +640,7 @@ stretch_mode = 5
 
 [node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot7"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 24.0
 offset_top = 32.0
 offset_right = 45.0
@@ -628,6 +657,7 @@ script = ExtResource("4_bagslot")
 
 [node name="KeyLabel" type="Label" parent="BagPanel/VB/HB/Slot8"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 3.0
 offset_top = 1.0
 offset_right = 24.0
@@ -638,6 +668,7 @@ text = "8"
 
 [node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot8"]
 visible = false
+mouse_filter = 2
 layout_mode = 0
 offset_left = 8.0
 offset_top = 8.0
@@ -648,6 +679,7 @@ stretch_mode = 5
 
 [node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot8"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 24.0
 offset_top = 32.0
 offset_right = 45.0
@@ -664,6 +696,7 @@ script = ExtResource("4_bagslot")
 
 [node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot9"]
 visible = false
+mouse_filter = 2
 layout_mode = 0
 offset_left = 8.0
 offset_top = 8.0
@@ -674,6 +707,7 @@ stretch_mode = 5
 
 [node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot9"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 24.0
 offset_top = 32.0
 offset_right = 45.0
@@ -690,6 +724,7 @@ script = ExtResource("4_bagslot")
 
 [node name="Icon" type="TextureRect" parent="BagPanel/VB/HB/Slot10"]
 visible = false
+mouse_filter = 2
 layout_mode = 0
 offset_left = 8.0
 offset_top = 8.0
@@ -700,6 +735,7 @@ stretch_mode = 5
 
 [node name="CountLabel" type="Label" parent="BagPanel/VB/HB/Slot10"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 24.0
 offset_top = 32.0
 offset_right = 45.0
@@ -717,6 +753,7 @@ script = ExtResource("4_bagslot")
 
 [node name="LockLabel" type="Label" parent="BagPanel/VB/HB/Slot11"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 36.0
@@ -735,6 +772,7 @@ script = ExtResource("4_bagslot")
 
 [node name="LockLabel" type="Label" parent="BagPanel/VB/HB/Slot12"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 36.0
@@ -753,6 +791,7 @@ script = ExtResource("4_bagslot")
 
 [node name="LockLabel" type="Label" parent="BagPanel/VB/HB/Slot13"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 36.0
@@ -771,6 +810,7 @@ script = ExtResource("4_bagslot")
 
 [node name="LockLabel" type="Label" parent="BagPanel/VB/HB/Slot14"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 36.0
@@ -789,6 +829,7 @@ script = ExtResource("4_bagslot")
 
 [node name="LockLabel" type="Label" parent="BagPanel/VB/HB/Slot15"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 36.0
@@ -807,6 +848,7 @@ script = ExtResource("4_bagslot")
 
 [node name="LockLabel" type="Label" parent="BagPanel/VB/HB/Slot16"]
 layout_mode = 0
+mouse_filter = 2
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 36.0
