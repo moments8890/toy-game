@@ -94,6 +94,7 @@ func _run(name: String, fn: Callable) -> void:
 	# Reset energy to full — Stats is an autoload, so spent energy from
 	# the previous test would leak into this one and cause spurious failures.
 	Stats.reset()
+	Inventory.reset()
 	var error: String = fn.call()
 	if error == "":
 		passed += 1
