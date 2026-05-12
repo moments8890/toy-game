@@ -26,8 +26,13 @@ class InventorySlot extends RefCounted:
 # render and forge UI both subscribe.
 signal slot_changed(index: int, item_id: String, count: int)
 
+# Fires when the selected slot index moves (including to/from -1).
+# Payload (index, item_id) — item_id is "" when index is -1 or slot empty.
+signal selection_changed(index: int, item_id: String)
+
 
 var slots: Array  # Array[InventorySlot], length SLOT_COUNT
+var selected_index: int = -1
 
 
 func _ready() -> void:
@@ -105,6 +110,9 @@ func reset() -> void:
 	for i in SLOT_COUNT:
 		var s: InventorySlot = slots[i]
 		slot_changed.emit(i, s.item_id, s.count)
+	if selected_index != -1:
+		selected_index = -1
+		selection_changed.emit(-1, "")
 
 
 # Remove up to `qty` from the slot at `i`. Returns actually removed
@@ -154,3 +162,54 @@ func count_of(item_id: String) -> int:
 		if s.item_id == item_id:
 			total += s.count
 	return total
+
+
+# Hotkey path: idempotent. No emit if the index didn't actually change.
+# No-op on locked / out-of-range (does NOT clear selection on bad input).
+func set_selection(i: int) -> void:
+	if i == selected_index:
+		return
+	if is_slot_locked(i):
+		return
+	selected_index = i
+	var s = slots[i]
+	selection_changed.emit(i, s.item_id)
+
+
+# Mouse-click path: toggles off when same slot, else delegates to
+# set_selection. Always emits when called with a valid (non-locked) index.
+func toggle_selection(i: int) -> void:
+	if i == selected_index:
+		clear_selection()
+		return
+	set_selection(i)
+
+
+# Clear the selection. Emits only when previously non-negative.
+func clear_selection() -> void:
+	if selected_index == -1:
+		return
+	selected_index = -1
+	selection_changed.emit(-1, "")
+
+
+# Query helpers — keep callers from reaching into slots[].
+func selected_slot() -> InventorySlot:
+	if selected_index < 0:
+		return null
+	return slots[selected_index]
+
+
+func selected_item_id() -> String:
+	var s = selected_slot()
+	if s == null:
+		return ""
+	return s.item_id
+
+
+func selected_is_tool() -> bool:
+	var item_id = selected_item_id()
+	if item_id == "":
+		return false
+	var def: ItemDef = ItemRegistry.get_def(item_id)
+	return def != null and def.category == "tool"

@@ -2144,6 +2144,73 @@ func _run_inventory_tests() -> void:
 		return ""
 	)
 
+	_run("Inventory.set_selection on unlocked emits and updates index", func():
+		var events: Array = []
+		var capture := func(i: int, id: String): events.append([i, id])
+		Inventory.selection_changed.connect(capture)
+		Inventory.set_selection(3)
+		Inventory.selection_changed.disconnect(capture)
+		if Inventory.selected_index != 3: return "expected index=3, got %d" % Inventory.selected_index
+		if events != [[3, "sickle"]]: return "expected [[3, sickle]], got %s" % [events]
+		return ""
+	)
+
+	_run("Inventory.set_selection same index is no-op (no emit)", func():
+		Inventory.set_selection(3)
+		var events: Array = []
+		var capture := func(i: int, id: String): events.append([i, id])
+		Inventory.selection_changed.connect(capture)
+		Inventory.set_selection(3)
+		Inventory.selection_changed.disconnect(capture)
+		if not events.is_empty(): return "expected no emit, got %s" % [events]
+		return ""
+	)
+
+	_run("Inventory.set_selection on locked/out-of-range is no-op", func():
+		Inventory.set_selection(0)
+		Inventory.set_selection(12)   # locked
+		Inventory.set_selection(-5)
+		Inventory.set_selection(100)
+		if Inventory.selected_index != 0: return "expected index=0, got %d" % Inventory.selected_index
+		return ""
+	)
+
+	_run("Inventory.toggle_selection clears when same; moves when different", func():
+		Inventory.toggle_selection(2)
+		if Inventory.selected_index != 2: return "first toggle should select"
+		Inventory.toggle_selection(2)
+		if Inventory.selected_index != -1: return "second toggle should clear"
+		Inventory.toggle_selection(4)
+		if Inventory.selected_index != 4: return "toggle to different should move"
+		Inventory.toggle_selection(5)
+		if Inventory.selected_index != 5: return "toggle to another should move again"
+		return ""
+	)
+
+	_run("Inventory.clear_selection emits only when previously non-negative", func():
+		Inventory.set_selection(1)
+		var events: Array = []
+		var capture := func(i: int, id: String): events.append([i, id])
+		Inventory.selection_changed.connect(capture)
+		Inventory.clear_selection()
+		Inventory.clear_selection()  # already cleared
+		Inventory.selection_changed.disconnect(capture)
+		if events != [[-1, ""]]: return "expected one emit, got %s" % [events]
+		return ""
+	)
+
+	_run("Inventory.selected_item_id and selected_is_tool", func():
+		if Inventory.selected_item_id() != "": return "no selection should return empty"
+		if Inventory.selected_is_tool(): return "no selection should not be tool"
+		Inventory.set_selection(0)  # shovel
+		if Inventory.selected_item_id() != "shovel": return "expected shovel"
+		if not Inventory.selected_is_tool(): return "shovel should be tool"
+		Inventory.add_item("rock", 1)  # lands in slot 5
+		Inventory.set_selection(5)
+		if Inventory.selected_is_tool(): return "rock should not be tool"
+		return ""
+	)
+
 
 # ── Economy tests (gold, sell loop) ──────────────────────────────────
 
