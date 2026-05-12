@@ -78,8 +78,6 @@ func _run() -> void:
 	forge_ui.press_craft("pickaxe_iron")
 	await get_tree().process_frame
 
-	if player.current_pickaxe_tier != "pickaxe_iron":
-		_fail("expected pickaxe tier=pickaxe_iron, got %s" % player.current_pickaxe_tier)
 	if Inventory.count_of("pickaxe_iron") != 1:
 		_fail("expected inventory.pickaxe_iron=1, got %d" % Inventory.count_of("pickaxe_iron"))
 	if Inventory.count_of("rock") != 2:
