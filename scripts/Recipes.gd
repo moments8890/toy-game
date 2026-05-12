@@ -52,7 +52,7 @@ func try_craft(recipe_id: String, player: Node) -> bool:
 				Log.system("forge: needs %s" % input_id)
 				return false
 		else:
-			var have: int = int(player.inventory.get(input_id, 0))
+			var have: int = Inventory.count_of(input_id)
 			if have < qty:
 				Log.system("forge: needs %d %s (have %d)" % [qty, input_id, have])
 				return false
@@ -102,9 +102,17 @@ func _consume_tool(_player: Node, tool_id: String) -> void:
 	Stats.tool_uses.erase(tool_id)
 
 
-func _consume_material(player: Node, item_id: String, qty: int) -> void:
-	player.inventory[item_id] = int(player.inventory.get(item_id, 0)) - qty
-	player.inventory_changed.emit(item_id, player.inventory[item_id])
+# Drain `qty` of `item_id` from Inventory across however many slots
+# hold this stack (v1 always 1 slot, but defensive).
+func _consume_material(_player: Node, item_id: String, qty: int) -> void:
+	var remaining := qty
+	for i in Inventory.UNLOCKED:
+		if remaining <= 0: break
+		var s = Inventory.slot_at(i)
+		if s.item_id != item_id: continue
+		var take: int = min(remaining, s.count)
+		Inventory.remove_from_slot(i, take)
+		remaining -= take
 
 
 # Hand the output to the player. Tools update the tier slot AND credit
