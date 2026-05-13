@@ -19,10 +19,11 @@ const RESOLUTIONS: Array[Vector2i] = [
 ]
 
 const SettingsUIScene := preload("res://scenes/SettingsUI.tscn")
+const DEFAULT_RESOLUTION := Vector2i(2560, 1440)
 
 signal applied(resolution: Vector2i, fullscreen: bool)
 
-var resolution: Vector2i = Vector2i(1600, 900)
+var resolution: Vector2i = DEFAULT_RESOLUTION
 var fullscreen: bool = false
 
 
@@ -46,13 +47,18 @@ func _load_or_default() -> void:
 		resolution = cfg.get_value("display", "resolution", resolution)
 		fullscreen = cfg.get_value("display", "fullscreen", fullscreen)
 		return
-	# First launch: largest preset that fits ≤ 85% of screen.
+	# First launch: prefer DEFAULT_RESOLUTION; step down through smaller
+	# presets only if the default doesn't fit in 90% of the screen.
 	var screen_size: Vector2i = DisplayServer.screen_get_size()
-	var max_w: int = int(screen_size.x * 0.85)
-	var max_h: int = int(screen_size.y * 0.85)
-	for r in RESOLUTIONS:
+	var max_w: int = int(screen_size.x * 0.9)
+	var max_h: int = int(screen_size.y * 0.9)
+	var default_idx: int = RESOLUTIONS.find(DEFAULT_RESOLUTION)
+	for i in range(default_idx, -1, -1):
+		var r: Vector2i = RESOLUTIONS[i]
 		if r.x <= max_w and r.y <= max_h:
 			resolution = r
+			return
+	resolution = RESOLUTIONS[0]
 
 
 func _save() -> void:
