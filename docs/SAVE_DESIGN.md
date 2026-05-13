@@ -370,7 +370,37 @@ pass (or codex's review feedback):
 
 ---
 
-## 5. Design principles
+## 5. Dev controls
+
+Persistence is great in production and a nuisance during dev — every launch loading yesterday's progress makes reproducing bugs and testing onboarding flows painful. Two env vars handle this cleanly:
+
+| Env var | Effect | When to use |
+|---|---|---|
+| `LMZY_SAVE_DISABLED=1` | No load, no save, no signal hooks. Always-fresh launches. | Visual demos (`run-demo*.sh`), the headless test suite (`run-tests.sh`), bug repro from clean state, onboarding-flow testing. |
+| `LMZY_SAVE_DIR=user://dev_saves/` | Redirect all save I/O to a scratch directory. Persistence works normally, just isolated. | Dev sessions where you want save behavior but don't want to clobber your real play save. |
+
+If both are set, `LMZY_SAVE_DISABLED=1` wins (full disable beats redirect).
+
+**How to use:**
+
+```bash
+# Always-fresh dev launch (used by run-demo.sh + run-tests.sh)
+LMZY_SAVE_DISABLED=1 godot --path . scenes/Game.tscn
+
+# Scratch-save dev launch — keeps real save untouched, lets you mess with persistence
+LMZY_SAVE_DIR=user://dev_saves/ godot --path . scenes/Game.tscn
+
+# Real play — no env vars
+godot --path . scenes/Game.tscn
+```
+
+For Godot Editor sessions where setting env vars is less ergonomic, export the variable in your shell before launching the editor (`export LMZY_SAVE_DISABLED=1 && godot`). Not a project setting on purpose — dev-vs-play state shouldn't be committed.
+
+Tests that specifically exercise the save system (the `_run_save_system_tests` block) temporarily clear `LMZY_SAVE_DISABLED` and use the programmatic `SaveManager.SAVE_DIR = "user://test_saves/"` override. Everything else stays disabled.
+
+---
+
+## 6. Design principles
 
 Constraints to apply when adding new save-affecting state or extending
 the save system:
@@ -393,7 +423,7 @@ the save system:
 
 ---
 
-## 6. Open design questions (for after v1 ships)
+## 7. Open design questions (for after v1 ships)
 
 1. **When do we need a load-game UI?** Single-slot is enough for
    single-player offline. The forcing function for multi-slot is
@@ -416,7 +446,7 @@ the save system:
 
 ---
 
-## 7. Changelog
+## 8. Changelog
 
 | Date | Change |
 |---|---|
@@ -426,3 +456,4 @@ the save system:
 | 2026-05-12 | Spec draft 3 — collapsed to single slot (`save.sav` + `.bak`, all triggers same path), switched to `f.get_error()` + save-time re-read verify, added honest "structural-only" limitation paragraph. Codex review pass 3 found 1 final P1 (bootstrap signal-ordering: `Stats._ready` deferred initial emit captures args at deferral, defaults stomp loaded state). |
 | 2026-05-12 | Spec draft 4 — fixed bootstrap signal ordering (defer method call form, not emit-with-captured-args), `SAVE_DIR` as `var` for test isolation. **92% codex agreement achieved.** Spec ready for plan-writing. |
 | 2026-05-12 | **Settings added to save (dual-write).** `Settings.apply()` keeps writing `settings.cfg` immediately; `save_now()` also includes Settings in `save.sav`. On load, `save.sav` wins. Per-machine vs per-profile concern logged as a v2 split into `display.cfg` + `player_prefs` — deferred until first non-display preference needs persistence. |
+| 2026-05-12 | **Dev env-var controls added.** `LMZY_SAVE_DISABLED=1` skips load + save entirely (used by `run-tests.sh` and demo scripts). `LMZY_SAVE_DIR=<path>` redirects save I/O to a scratch dir. Real play has no env vars set. Documented in Section 5 of this doc and the technical spec's "Dev controls" section. |

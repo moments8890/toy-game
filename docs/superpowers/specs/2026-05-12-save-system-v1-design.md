@@ -285,6 +285,40 @@ Project setting change: set `application/run/auto_accept_quit=false` so `NOTIFIC
 
 Important: `WorldClock.day_rollover` save hook is connected only at the **end** of `restore_after_world_loaded` (see load flow step 3). Catchup-emitted rollovers during boot don't trigger saves.
 
+### Dev controls — env-var overrides
+
+Dev iteration and reproducing-from-clean-state matter at least as much as the user's "save just works" experience. Two env vars, both read in `SaveManager._ready`:
+
+| Env var | Effect | Use case |
+|---|---|---|
+| `LMZY_SAVE_DISABLED=1` | Disable save + load entirely. `SaveManager._ready` skips file read; `save_now()` returns false immediately; no signal hooks connected. Game always starts fresh, never writes. | Visual demo scripts (`run-demo.sh` etc), bug reproduction from clean state, onboarding-flow testing, performance benchmarks with controlled state. |
+| `LMZY_SAVE_DIR=<path>` | Override `SAVE_DIR` to a custom directory (e.g. `user://dev_saves/`). Persistence works normally, just isolated from the real save. | Dev sessions that want to test save functionality without overwriting the real play save. Tests use this too (alongside the programmatic `SaveManager.SAVE_DIR =` override). |
+
+Read pattern:
+```gdscript
+func _ready() -> void:
+    if OS.get_environment("LMZY_SAVE_DISABLED") == "1":
+        Log.debug("SaveManager: disabled via LMZY_SAVE_DISABLED")
+        return   # no load, no hook connection, no quit-save
+    var dir_override := OS.get_environment("LMZY_SAVE_DIR")
+    if dir_override != "":
+        SAVE_DIR = dir_override
+    _load_save_file()
+    # hooks connected later in restore_after_world_loaded
+```
+
+If both env vars are set, `LMZY_SAVE_DISABLED=1` wins (no save at all).
+
+Setting at launch time:
+```bash
+LMZY_SAVE_DISABLED=1 godot --path . scenes/Game.tscn        # always fresh
+LMZY_SAVE_DIR=user://dev_saves/ godot --path . scenes/Game.tscn   # scratch dir
+```
+
+`run-tests.sh` and `run-demo.sh` (and any new demo scripts) set `LMZY_SAVE_DISABLED=1` so headless test runs and visual demos never touch the dev's real save. Tests that specifically exercise the save system temporarily clear `OS.set_environment("LMZY_SAVE_DISABLED", "")` and use the `SAVE_DIR` programmatic override.
+
+For Godot Editor launches (where setting env vars is less obvious): export the var in the shell session before opening the editor (`export LMZY_SAVE_DISABLED=1 && godot`), or set a permanent dev shell alias. Documented in the plan; not a project-config setting because dev-vs-play state shouldn't be checked into the repo.
+
 ### Manual save UI
 
 Add a "保存 / Save" button at the bottom of the Settings modal (next to Apply/Cancel). On click → `SaveManager.save_now()` → write a result line to the HUD's existing log panel via `Log.system("保存成功")` on success or `Log.system("保存失败: <reason>")` on failure. (`Log.system` already pipes into the HUD's LogPanel — same affordance the rest of the game uses to surface system messages to the player. A dedicated toast/popup UI is not in v1.) Modal stays open after save.
@@ -342,6 +376,8 @@ Module-specific migration ladders are deferred. When the first real schema break
 - `WorldClock.to_save_dict → from_save_dict` roundtrip preserves year/season/day/hour/minute
 - `WorldClock.from_save_dict` with `saved_at_unix` 2 in-game days in the past: emits exactly ONE `day_rollover` (offline-catchup contract preserved)
 - `Settings.to_save_dict → from_save_dict` roundtrip preserves resolution + fullscreen; `from_save_dict` triggers `_apply_window` exactly once
+- `LMZY_SAVE_DISABLED=1` env var skips load + skips all hook connections; `save_now` returns false; quit doesn't write
+- `LMZY_SAVE_DIR=user://test_dir/` env var redirects all reads + writes to the custom dir
 - `ManorFarm.to_save_dict → from_save_dict` roundtrip preserves all cells (after planting + watering + growing)
 - `ManorFarm.from_save_dict` triggers `_render_cell` for every loaded cell (assert via spy on `_render_cell`)
 - `DropSpawner.respawn` does NOT add scatter (output position == input position)
@@ -365,7 +401,7 @@ Module-specific migration ladders are deferred. When the first real schema break
 ## File-by-File Change List
 
 **Create:**
-- `scripts/SaveManager.gd` — autoload, ~180 lines
+- `scripts/SaveManager.gd` — autoload, ~200 lines (incl. env-var handling)
 - `tests/run_e2e_save.gd` + `.tscn` — new e2e
 
 **Modify (each gains `to_save_dict` + `from_save_dict`):**
@@ -381,6 +417,8 @@ Module-specific migration ladders are deferred. When the first real schema break
 - `scenes/SettingsUI.tscn` — add `SaveBtn` node next to Apply/Cancel.
 - `project.godot` — register `SaveManager` autoload as **last** entry; set `application/run/auto_accept_quit=false`.
 - `tests/run_tests.gd` — add `_run_save_system_tests` section, ~90 lines. Tests override `SaveManager.SAVE_DIR` to `user://test_saves/` and clear that dir between cases.
+- `run-tests.sh` — set `LMZY_SAVE_DISABLED=1` before the `godot` invocation so non-save tests run cleanly without the autoload trying to read/write files.
+- `run-demo.sh` (and any future demo scripts) — set `LMZY_SAVE_DISABLED=1` for the same reason. Visual demos always start fresh.
 
 **Roughly:** 1 new autoload + 1 new e2e + 11 modified files. ~5-6 hours focused work.
 
