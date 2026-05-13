@@ -33,6 +33,15 @@ func _ready() -> void:
 	add_child(SettingsUIScene.instantiate())
 
 
+# Public toggle for the modal. Called by HUD._on_action("settings") so the
+# O hotkey + cog button share dispatch, and ALT+S routes through the
+# SettingsUI's own _unhandled_input.
+func toggle_ui() -> void:
+	var ui: CanvasLayer = get_child(0) as CanvasLayer
+	if ui != null and ui.has_method("toggle"):
+		ui.toggle()
+
+
 func apply(new_resolution: Vector2i, new_fullscreen: bool) -> void:
 	resolution = new_resolution
 	fullscreen = new_fullscreen

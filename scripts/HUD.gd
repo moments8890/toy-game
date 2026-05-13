@@ -143,6 +143,8 @@ func _on_action(action: String) -> void:
 	match action:
 		"char":
 			$CharacterSheet.toggle()
+		"settings":
+			Settings.toggle_ui()
 		_:
 			Log.debug("Action: %s (no panel yet)" % action)
 
