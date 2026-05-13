@@ -1,0 +1,94 @@
+[gd_scene load_steps=2 format=3 uid="uid://b8settingsui1"]
+
+[ext_resource type="Script" path="res://scripts/SettingsUI.gd" id="1_script"]
+
+[node name="SettingsUI" type="CanvasLayer"]
+layer = 100
+script = ExtResource("1_script")
+
+[node name="Scrim" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 0.55)
+mouse_filter = 0
+
+[node name="Panel" type="PanelContainer" parent="."]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -180.0
+offset_top = -110.0
+offset_right = 180.0
+offset_bottom = 110.0
+mouse_filter = 0
+
+[node name="VB" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeaderRow" type="HBoxContainer" parent="Panel/VB"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Panel/VB/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.92, 0.6, 1)
+theme_override_font_sizes/font_size = 16
+text = "设置 / Settings"
+
+[node name="HSepTop" type="HSeparator" parent="Panel/VB"]
+layout_mode = 2
+
+[node name="ResolutionRow" type="HBoxContainer" parent="Panel/VB"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="L" type="Label" parent="Panel/VB/ResolutionRow"]
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.9, 0.75, 1)
+theme_override_font_sizes/font_size = 12
+text = "分辨率"
+
+[node name="Picker" type="OptionButton" parent="Panel/VB/ResolutionRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+
+[node name="FullscreenRow" type="HBoxContainer" parent="Panel/VB"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="L" type="Label" parent="Panel/VB/FullscreenRow"]
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.9, 0.75, 1)
+theme_override_font_sizes/font_size = 12
+text = "全屏"
+
+[node name="Check" type="CheckButton" parent="Panel/VB/FullscreenRow"]
+layout_mode = 2
+focus_mode = 0
+
+[node name="HSepBot" type="HSeparator" parent="Panel/VB"]
+layout_mode = 2
+
+[node name="ButtonsRow" type="HBoxContainer" parent="Panel/VB"]
+layout_mode = 2
+alignment = 2
+theme_override_constants/separation = 8
+
+[node name="CancelBtn" type="Button" parent="Panel/VB/ButtonsRow"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 12
+text = "取消"
+
+[node name="ApplyBtn" type="Button" parent="Panel/VB/ButtonsRow"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 12
+text = "应用"
