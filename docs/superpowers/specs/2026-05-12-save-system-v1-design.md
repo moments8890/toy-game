@@ -14,8 +14,9 @@ Add a single-slot save system that persists every meaningful slice of game state
 
 **In v1:**
 - `SaveManager` autoload coordinating save + load
-- `to_save_dict()` / `from_save_dict(d, version)` on every persistable in the v1 set: `Stats`, `Inventory`, `WorldClock`, `ManorFarm`, `DropSpawner`, `Player`
+- `to_save_dict()` / `from_save_dict(d, version)` on every persistable in the v1 set: `Stats`, `Inventory`, `WorldClock`, `Settings`, `ManorFarm`, `DropSpawner`, `Player`
 - `ManorMining` is **excluded** — stateless in v1 per its own design comment
+- `Settings` is **included** for v1 with a deliberate quirk: it dual-writes (`Settings.apply()` still writes `settings.cfg` immediately for instant persistence; `save_now()` also writes `Settings` into `save.sav`). On load, `save.sav.autoloads.settings` wins over `settings.cfg` when both exist. See "Future v2 split" note below — this is transitional.
 - **One slot**: `save.sav` (+ rolling `.bak`). All three triggers (button / day-change / quit) write to the same slot via the same `save_now()` path. The "保存" button is a manual force of the save flow, not a separate file.
 - Load policy: try `save.sav` first; if magic / length / payload validation fails, try `save.sav.bak`; if both fail, fresh start.
 - Magic header `"LMZY"` + 4-byte length prefix per file
@@ -38,8 +39,13 @@ Add a single-slot save system that persists every meaningful slice of game state
 - CRC32 / SHA checksum (atomic + backup catches almost everything; revisit only after a real corruption report)
 - "Export to JSON" debug button (helpful but not load-bearing — add later if save inspection becomes painful)
 - Module-specific migration ladders (`_migrate_v1_to_v2` per module). Per-module `_v` field exists from day one but is read-only until a real schema break.
-- Settings persistence (already handled by `Settings.gd`'s own `settings.cfg` — display prefs aren't profile state)
 - Tasks/Quests state (the feature this enables — separate spec when it ships)
+
+**Future v2 split (noted for later, not implemented in v1):** display settings (resolution, fullscreen) are inherently per-machine — a save made on a 4K iMac shouldn't force a 14" MacBook to attempt 2560×1440. Eventually `Settings` should split:
+- `display.cfg` (per-machine, stays where `settings.cfg` is today) — resolution, fullscreen, future graphics quality flags
+- `save.sav.autoloads.player_prefs` (per-profile, in the save) — future audio volume, keybindings, language, subtitle on/off, difficulty
+
+v1 puts everything in both files (dual-write) because there's only display state today and the migration cost is zero. The split lands when the first non-display preference (volume? keybindings?) needs persistence.
 
 ## Architecture
 
@@ -119,6 +125,7 @@ Any of: magic mismatch, length zero or > 4 MB, or payload shorter than declared 
     "stats":       <Stats.to_save_dict()>,
     "inventory":   <Inventory.to_save_dict()>,
     "world_clock": <WorldClock.to_save_dict()>,
+    "settings":    <Settings.to_save_dict()>,
   },
   "scenes": {
     "manor_farm":   <ManorFarm.to_save_dict()>,
@@ -142,6 +149,7 @@ Each `to_save_dict()` returns a dict starting with `"_v": <int>`. `from_save_dic
 | `Stats` | autoload | `_v`, `energy: int`, `max_energy: int`, `gold: int`, `tool_uses: Dictionary[String,int]` | `tool_uses` is the `pickaxe_stone` ⭐-gate counter |
 | `Inventory` | autoload | `_v`, `slots: Array` (length 16; each `{item_id: String, count: int}`), `selected_index: int` | Locked slots (10..15) save with empty `item_id`/`count=0`. Validate length == 16 and bail to defaults if not. |
 | `WorldClock` | autoload | `_v`, `year: int`, `season: int`, `day: int`, `hour: int`, `minute: int`, `saved_at_unix: float` | `saved_at_unix = Time.get_unix_time_from_system()` at save time. `from_save_dict` calls `apply_offline_catchup(now - saved_at_unix)` to fast-forward the in-game clock. |
+| `Settings` | autoload | `_v`, `resolution: Vector2i`, `fullscreen: bool` | Dual-write: `Settings.apply()` keeps writing `settings.cfg` immediately for instant persistence; `from_save_dict` overrides `settings.cfg`-loaded values when `save.sav` has them. See "Future v2 split" in Scope for the split plan. |
 | `ManorFarm` | scene-bound (group `"farm"`) | `_v`, `cells: Dictionary[Vector2i, {state, wetness_timer, watered_timer, growth_progress, was_wet}]` | `Vector2i` keys serialize natively in binary format. **After restoring `_cells`, must call `_render_cell(cell)` for every loaded cell** — `_process()` only repaints cells flagged dirty by runtime deltas, so a fresh load with no repaint leaves the tilemap visually empty. |
 | `DropSpawner` | scene-bound (group `"drop_spawner"`) | `_v`, `drops: Array` (each `{item_id: String, pos: Vector2, owner_id: int}`) | `pos` is the **`Drop.global_position`** (world-stable, not local to the drop layer's transform). Restore calls `DropSpawner.respawn(item_id, global_pos, owner_id)` — a new method that skips the scatter that `spawn()` adds and sets `global_position` directly. |
 | `Player` | persistent (under `Game`, in group `"player"`) | `_v`, `global_position: Vector2`, `facing: int` (the `Dir` enum value), `player_id: int` | `is_acting`, `action_target_pos`, `tool_node` are transient — skip. `current_tool` is derived from `Inventory.selected_index`. **Restored by `Game.gd` after `_spawn_player_at`, not by the world scene.** |
@@ -333,6 +341,7 @@ Module-specific migration ladders are deferred. When the first real schema break
 - `Inventory.from_save_dict` with bad shape (not Dictionary): returns false, defaults kept
 - `WorldClock.to_save_dict → from_save_dict` roundtrip preserves year/season/day/hour/minute
 - `WorldClock.from_save_dict` with `saved_at_unix` 2 in-game days in the past: emits exactly ONE `day_rollover` (offline-catchup contract preserved)
+- `Settings.to_save_dict → from_save_dict` roundtrip preserves resolution + fullscreen; `from_save_dict` triggers `_apply_window` exactly once
 - `ManorFarm.to_save_dict → from_save_dict` roundtrip preserves all cells (after planting + watering + growing)
 - `ManorFarm.from_save_dict` triggers `_render_cell` for every loaded cell (assert via spy on `_render_cell`)
 - `DropSpawner.respawn` does NOT add scatter (output position == input position)
@@ -363,6 +372,7 @@ Module-specific migration ladders are deferred. When the first real schema break
 - `scripts/Stats.gd` — add 2 methods (`to_save_dict` / `from_save_dict`). `from_save_dict` emits `energy_changed` / `gold_changed` after applying. Also refactor existing `_ready` so its deferred initial-signal emit uses a method (`_emit_initial_signals`) that reads current state at emit time, not captured args. ~30 lines.
 - `scripts/Inventory.gd` — add 2 methods; `from_save_dict` restores all slots (firing `slot_changed` per slot), then calls `set_selection(saved_index)` which emits `selection_changed` through the normal path. No deferred manual emit. ~25 lines
 - `scripts/WorldClock.gd` — add 2 methods, **delete** `_save_state` / `save_to_disk` / `_load_save` / `SAVE_PATH` / `_notification`-save-hook; preserve `apply_offline_catchup`. `to_save_dict` includes `saved_at_unix`; `from_save_dict` calls `apply_offline_catchup(now - d.saved_at_unix)`. Also refactor `_ready`'s deferred initial emits to a method form (same fix as Stats). Net: roughly even line count.
+- `scripts/Settings.gd` — add 2 methods (`to_save_dict` / `from_save_dict`). Keep existing `_load_or_default` / `_save` / `settings.cfg` flow untouched (dual-write). `from_save_dict` overrides loaded `resolution` + `fullscreen` and calls `_apply_window` so the window resizes once on load. ~15 lines.
 - `scripts/ManorFarm.gd` — add 2 methods + iterate `_cells`; `from_save_dict` ends with `for cell in _cells: _render_cell(cell)` to repaint the tilemap. ~35 lines.
 - `scripts/DropSpawner.gd` (the scene-local node under each world's `Systems` bucket) — add `to_save_dict` (walks live children of the drop layer), add `respawn(item_id, exact_pos, owner_id)` (no-scatter variant). ~30 lines. NOT the `DropSystem` autoload facade; that stays untouched.
 - `scripts/Player.gd` — add 2 methods, ~10 lines. Confirm it's already in group `"player"` via `add_to_group` in `_ready` (verify; add if missing).
@@ -372,7 +382,7 @@ Module-specific migration ladders are deferred. When the first real schema break
 - `project.godot` — register `SaveManager` autoload as **last** entry; set `application/run/auto_accept_quit=false`.
 - `tests/run_tests.gd` — add `_run_save_system_tests` section, ~90 lines. Tests override `SaveManager.SAVE_DIR` to `user://test_saves/` and clear that dir between cases.
 
-**Roughly:** 1 new autoload + 1 new e2e + 10 modified files. ~5-6 hours focused work.
+**Roughly:** 1 new autoload + 1 new e2e + 11 modified files. ~5-6 hours focused work.
 
 ## Open Risks (post-codex revision)
 

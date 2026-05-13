@@ -108,16 +108,22 @@ to fire**.
 | `Stats` | autoload | Gold, energy, tool_uses (forge ⭐-gate) |
 | `Inventory` | autoload | 16 slots + selection — the player's "current possessions" |
 | `WorldClock` | autoload | Day / hour / minute, plus `saved_at_unix` for offline catchup |
+| `Settings` | autoload (**dual-write**) | Resolution + fullscreen — see note below |
 | `ManorFarm` | scene-bound (group `"farm"`) | All tilled / watered / planted / growing cells |
 | `DropSpawner` | scene-bound (group `"drop_spawner"`) | Items dropped on the ground waiting to be picked up |
 | `Player` | persistent (under `Game`, group `"player"`) | Position + facing direction |
+
+**Settings dual-write (v1 quirk, with a planned cleanup):** `Settings` writes to two places — `settings.cfg` (immediately when `Settings.apply()` is called, for instant persistence) and `save.sav.autoloads.settings` (when any save trigger fires). On load, `save.sav` wins if both files exist. This is transitional. Eventually it splits:
+- **`display.cfg` (per-machine)** — resolution, fullscreen, future graphics quality. Stays put because a save made on a 4K iMac shouldn't force a 14" MacBook to attempt 2560×1440.
+- **`save.sav.autoloads.player_prefs` (per-profile)** — future audio volume, keybindings, language, subtitles, difficulty.
+
+v1 puts everything in both files because there's only display state today and the migration cost is zero. The split lands when the first non-display preference needs persistence.
 
 **What's NOT saved (v1):**
 
 | Module | Why excluded |
 |---|---|
 | `ManorMining` | Stateless in v1 per its own design comment — mineable cells derive from the static terrain overlay. When depletion + respawn land, add it then. |
-| `Settings` | Display prefs aren't profile state — stays in `Settings.gd`'s own `settings.cfg` |
 | `HUD` | Pure derived state from Stats / Inventory / WorldClock — re-renders from those |
 | `Recipes` / `Tuning` / `ItemRegistry` | Static configuration loaded from disk, not runtime state |
 
@@ -360,6 +366,7 @@ pass (or codex's review feedback):
 | **Cumulative `play_time_sec`** | No playtime accumulator exists; defining "what counts as playtime" is its own decision | When a "stats screen" needs it |
 | **Tasks / Quests state** | The feature this enables — own spec when it ships | Right after this lands |
 | **`ManorMining` state** | Stateless in v1 per its own design comment | When depletion + respawn ship |
+| **Settings split (per-machine `display.cfg` vs per-profile `player_prefs`)** | v1 has only display state; cleanup cost is zero today, non-zero later | When the first non-display preference (volume, keybinding, language, difficulty) needs persistence |
 
 ---
 
@@ -418,3 +425,4 @@ the save system:
 | 2026-05-12 | Spec draft 2 — major rewrite. Switched to binary `var_to_bytes` + `store_buffer` format. Architecture context section added (actual root is `Game.gd`, persistent player under `Game`, restore happens in `Game._ready` after `_spawn_player_at`). All P1s addressed. Codex review pass 2 found 3 more P1s (manual-save-with-mtime-newest hollow, `get_open_error` wrong API, `.bak` rationale overstated). |
 | 2026-05-12 | Spec draft 3 — collapsed to single slot (`save.sav` + `.bak`, all triggers same path), switched to `f.get_error()` + save-time re-read verify, added honest "structural-only" limitation paragraph. Codex review pass 3 found 1 final P1 (bootstrap signal-ordering: `Stats._ready` deferred initial emit captures args at deferral, defaults stomp loaded state). |
 | 2026-05-12 | Spec draft 4 — fixed bootstrap signal ordering (defer method call form, not emit-with-captured-args), `SAVE_DIR` as `var` for test isolation. **92% codex agreement achieved.** Spec ready for plan-writing. |
+| 2026-05-12 | **Settings added to save (dual-write).** `Settings.apply()` keeps writing `settings.cfg` immediately; `save_now()` also includes Settings in `save.sav`. On load, `save.sav` wins. Per-machine vs per-profile concern logged as a v2 split into `display.cfg` + `player_prefs` — deferred until first non-display preference needs persistence. |
