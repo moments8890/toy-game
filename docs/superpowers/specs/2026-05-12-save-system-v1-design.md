@@ -1,88 +1,120 @@
 # Save System v1 — Design Spec
 
-**Status:** brainstorm complete (2026-05-12), pending implementation plan
+**Status:** brainstorm complete (2026-05-12), pending implementation plan. Codex review pass 1 found 8 P1 issues — all addressed in this revision.
 **Audience:** implementer
-**Companion narrative:** none — this is the spec the plan will be written against
 **Forcing function:** Tasks/Quest panel was deferred because building it on top of a no-save game would force "save everything as part of this" anyway. Save is the unblock.
 
 ---
 
 ## Goal
 
-Add a single-profile save system that persists every meaningful slice of game state (`Stats`, `Inventory`, `WorldClock`, `ManorFarm`, `ManorMining`, `DropSystem`, `Player.global_position`) across game restarts. Three triggers: a manual "保存" button in the Settings modal, an autosave on `WorldClock.day_rollover`, and an autosave on quit (`NOTIFICATION_WM_CLOSE_REQUEST`). Format is binary via `FileAccess.store_var()`, with atomic write + rolling `.bak` + magic header for corruption protection. Schema versioning is baked in from day one so future field changes don't break old saves.
+Add a single-slot save system that persists every meaningful slice of game state (`Stats`, `Inventory`, `WorldClock`, `ManorFarm`, `DropSpawner`, `Player.global_position`) across game restarts. Three triggers — all write to the same slot — share a single code path: a manual "保存" button in the Settings modal, an autosave on `WorldClock.day_rollover`, and an autosave on quit (`NOTIFICATION_WM_CLOSE_REQUEST`). Format is binary via `var_to_bytes` + `store_buffer`, with atomic write + rolling `.bak` + magic header + length prefix for structural-corruption protection. Schema versioning is baked in from day one so future field changes don't break old saves.
 
 ## Scope
 
 **In v1:**
 - `SaveManager` autoload coordinating save + load
-- `to_save_dict()` / `from_save_dict(d, version)` on every persistable in the v1 set: `Stats`, `Inventory`, `WorldClock`, `ManorFarm`, `DropSystem`, `Player`
-- `ManorMining` is **excluded** — it's stateless in v1 (per the file's own comment: mineable cells derive from the terrain overlay; depletion + respawn arrive in a later mining pass). Add it then.
-- One profile, two slots: `manual.sav` (button-triggered) + `autosave.sav` (day-change + quit)
-- Each slot has a `.bak` (previous version) for crash recovery
+- `to_save_dict()` / `from_save_dict(d, version)` on every persistable in the v1 set: `Stats`, `Inventory`, `WorldClock`, `ManorFarm`, `DropSpawner`, `Player`
+- `ManorMining` is **excluded** — stateless in v1 per its own design comment
+- **One slot**: `save.sav` (+ rolling `.bak`). All three triggers (button / day-change / quit) write to the same slot via the same `save_now()` path. The "保存" button is a manual force of the save flow, not a separate file.
+- Load policy: try `save.sav` first; if magic / length / payload validation fails, try `save.sav.bak`; if both fail, fresh start.
 - Magic header `"LMZY"` + 4-byte length prefix per file
-- Atomic write via `.tmp` + rename
+- Atomic write via `.tmp` + rename, with explicit error handling per step
 - Schema versioning at both root (`schema_version`) and per-module (`_v`) levels
-- Migration table stub (`_migrate(data, from_version) -> data`) — no-op for v1
-- "Export to JSON" debug button (dev affordance — disabled in release builds)
-- WorldClock's existing per-file save (`_save_state` / `save_to_disk` / `_load_save`) is **replaced** by the unified pattern; `apply_offline_catchup` logic is preserved and called from `WorldClock.from_save_dict()` when `saved_at_unix` differs from current time
+- Migration is a no-op stub for v1 (`_migrate(data, from_version) -> data` exists but returns input unchanged; real migration logic deferred until first breaking change)
+- WorldClock's existing per-file save (`_save_state` / `save_to_disk` / `_load_save`) is **replaced** by the unified pattern; `apply_offline_catchup` logic is preserved and invoked from `WorldClock.from_save_dict()` using a `saved_at_unix` field embedded inside the WorldClock slice itself (not the root)
+
+**Honest scope note on `.bak` and semantic corruption:** Rolling `.bak` + magic-header + atomic-rename catch *structural* corruption (truncated writes, half-written files, power loss mid-write, antivirus interference). They do NOT catch *semantic* corruption — a save that completes cleanly but encodes wrong-shape data still wins the load on next launch, and `.bak` becomes unreachable without a load-game UI. Recovering from semantic corruption in v1 means manually deleting `save.sav` so `.bak` gets promoted. A real load-game UI lands when multiple-profile / multi-save lands; that's its own feature.
 
 **Out of v1 (deliberate):**
 - Multiple profiles (1 profile only; multi-profile adds a path prefix later, no schema change)
-- Load-game UI (single autosave loads on launch — no slot picker)
+- Load-game UI / slot picker (autosave loads automatically on launch — no menu)
+- `meta.cfg` sidecar (only needed for a load-game menu — re-add when that lands)
+- Cumulative `play_time_sec` (no current playtime accumulator exists; defining "what counts as playtime" is its own decision — defer)
 - Save screenshots / thumbnails
-- Cloud sync (will work automatically if game ships on Steam Cloud with `user://` configured in Steamworks)
+- Cloud sync (will work automatically if game ships on Steam Cloud with `user://` configured)
 - Encryption / obfuscation (single-player offline, embrace modding)
 - Async / background save (single-player data shape fits in <100ms)
 - CRC32 / SHA checksum (atomic + backup catches almost everything; revisit only after a real corruption report)
+- "Export to JSON" debug button (helpful but not load-bearing — add later if save inspection becomes painful)
+- Module-specific migration ladders (`_migrate_v1_to_v2` per module). Per-module `_v` field exists from day one but is read-only until a real schema break.
 - Settings persistence (already handled by `Settings.gd`'s own `settings.cfg` — display prefs aren't profile state)
 - Tasks/Quests state (the feature this enables — separate spec when it ships)
 
 ## Architecture
 
-### Format: `FileAccess.store_var()` binary
+### Game architecture context (verified against current code)
 
-| Why this over JSON | Why this over `ResourceSaver` |
-|---|---|
-| Native `Vector2i` / `Color` / nested `Dictionary` serialization — `ManorFarm._cells` (Dictionary keyed by `Vector2i`) goes straight in | `.tres` from `user://` can embed script refs (security) |
-| ~50% smaller files, faster I/O | Each persistable would need a typed Resource subclass — heavyweight for variable-size dicts |
-| No manual type packing (`pos_x` / `pos_y` boilerplate) | PackedScene UID changes would break old saves |
-| Pass `full_objects=false` for safety (prevents code-load via embedded objects) | — |
+The persistent root scene is `Game.tscn` (`scripts/Game.gd`), not the world scene. `Game.gd` owns the **persistent** `Player`, `Camera`, and `HUD` as direct children — these survive world transitions. The active world (`Manor.tscn`) is instanced under `Game.WorldHost`. `Game.load_world(path)` tears down the old world, instances the new one, parents it under `WorldHost`, then calls `_spawn_player_at(w)` which looks for `Actors/PlayerSpawn` and moves the player there.
 
-**Trade-off:** not human-readable. Mitigation: a dev-only "Export to JSON" button in the Settings modal writes the deserialized dict to `user://save_debug.json` for inspection.
+This means:
+- `Player.global_position` restore must happen in `Game.gd` AFTER `_spawn_player_at` (otherwise the spawn marker overwrites the saved position)
+- The world's root script is `WorldRoot.gd` (scripts/WorldRoot.gd), not `Main.gd`. WorldRoot sets up per-world state (camera bounds, grid overlay, reticle) and doesn't need to call into the save system.
+- `DropSystem` autoload is a facade — actual drops live under each world's `DropSpawner` node (group `"drop_spawner"`). `DropSystem.spawn()` adds random scatter (`SCATTER_RADIUS = 16.0`), which would re-scatter saved positions on restore. The fix: add a `DropSpawner.respawn(item_id, exact_pos, owner_id)` method that skips scatter, and route the restore path through it.
+
+### Format: `var_to_bytes()` + `store_buffer()` binary
+
+The earlier draft proposed `FileAccess.store_var()` directly — that's inconsistent with the magic-header + length-prefix story (you can't know the payload length until you've serialized it). Correct flow:
+
+**Write:**
+```gdscript
+var payload: PackedByteArray = var_to_bytes(root, false)   # full_objects=false for safety
+var f := FileAccess.open(tmp_path, FileAccess.WRITE)
+f.store_string("LMZY")                                       # 4 bytes magic
+f.store_32(payload.size())                                   # 4 bytes u32 length
+f.store_buffer(payload)
+f.close()
+```
+
+**Read:**
+```gdscript
+var f := FileAccess.open(path, FileAccess.READ)
+if f == null: return null
+if f.get_buffer(4).get_string_from_ascii() != "LMZY": return null  # magic check
+var length: int = f.get_32()
+if length <= 0 or length > MAX_PAYLOAD_BYTES: return null            # sanity bound
+var payload: PackedByteArray = f.get_buffer(length)
+if payload.size() != length: return null                              # truncation check
+var root = bytes_to_var(payload)
+if typeof(root) != TYPE_DICTIONARY: return null
+return root
+```
+
+`MAX_PAYLOAD_BYTES = 4 * 1024 * 1024` (4 MB — far more than v1 needs; bumped if scenes grow).
+
+Why this format over JSON: native `Vector2i` / `Color` / nested `Dictionary` serialization (ManorFarm tile state goes in as-is), ~50% smaller, faster I/O. Trade-off: not human-readable. Mitigate at debug time with `print(root)` in `_load_or_default`; ship a proper JSON export when it actually hurts.
+
+Why this format over `ResourceSaver`: `.tres` files loaded from `user://` can embed script refs (script-load on read = security hole). `.res` works but PackedScene UID changes break old saves. `var_to_bytes` with `full_objects=false` is the safest pick.
 
 ### File Layout
 
 ```
 user://saves/
-  manual.sav          ← written by 保存 button
-  manual.sav.bak      ← previous manual save (rotated on each new manual save)
-  manual.sav.tmp      ← transient (only exists mid-write; rejected on load)
-  autosave.sav        ← written on day rollover + on quit
-  autosave.sav.bak    ← previous autosave
-  autosave.sav.tmp    ← transient
-  meta.cfg            ← ConfigFile: play_time_sec, last_played_unix, day, gold (renders future load screen without parsing full save)
+  save.sav        ← latest save (any trigger)
+  save.sav.bak    ← previous save (rotated on each new save)
+  save.sav.tmp    ← transient (only exists mid-write; rejected on load via magic check)
 ```
 
-The two slots are independent — saving manually doesn't touch `autosave.sav` and vice versa. Load priority on launch: `autosave.sav` (it's the most recent in practice) → `autosave.sav.bak` → `manual.sav` → `manual.sav.bak` → fresh start. First file that passes magic-header check wins.
+One slot, one rotation. All three triggers (manual button, day rollover, quit) write to `save.sav` through the same `save_now()` path.
 
-### File Format
+**Load priority:** try `save.sav` first. If magic/length/payload validation fails, try `save.sav.bak`. If both fail, fresh start. `.tmp` files are never loaded (they're proof of an aborted write; cleaned up by the next save).
+
+### File Format (on disk)
 
 ```
-[ 4 bytes ] "LMZY" magic
+[ 4 bytes ] "LMZY" magic (ASCII)
 [ 4 bytes ] u32 little-endian payload byte length
-[ N bytes ] FileAccess.store_var(root_dict, false) output
+[ N bytes ] var_to_bytes(root, false) output
 ```
 
-Magic mismatch → reject, try fallback file. Length mismatch (payload shorter than declared) → reject, try fallback.
+Any of: magic mismatch, length zero or > 4 MB, or payload shorter than declared → reject this file, try the next-newest fallback.
 
 ### Schema (root dict)
 
 ```
 {
-  "schema_version": 1,                # int, bumped on breaking root-level changes
-  "engine_version": "4.4.x",          # for support tickets
-  "saved_at_unix": 1747058400,        # for WorldClock offline catchup + meta.cfg sort
-  "play_time_sec": 12345,             # cumulative real-time across sessions
+  "schema_version": 1,                # int, bumped on breaking root-layout changes
+  "engine_version": "4.4.x",          # string, recorded for support tickets
   "autoloads": {
     "stats":       <Stats.to_save_dict()>,
     "inventory":   <Inventory.to_save_dict()>,
@@ -90,177 +122,274 @@ Magic mismatch → reject, try fallback file. Length mismatch (payload shorter t
   },
   "scenes": {
     "manor_farm":   <ManorFarm.to_save_dict()>,
-    "drop_system":  <DropSystem.to_save_dict()>,
+    "drop_spawner": <DropSpawner.to_save_dict()>,
     "player":       <Player.to_save_dict()>,
   },
 }
 ```
 
+Notes:
+- No `saved_at_unix` at root — moved into `world_clock` since that's the only module that cares about wall-clock delta
+- No `play_time_sec` (defer)
+- No `meta.cfg` companion file (defer)
+
 ### Per-module schema
 
-Each `to_save_dict()` returns a dict starting with `"_v": <int>`. `from_save_dict(d, version)` reads with `.get("key", default)` (forward-compat). When `_v` doesn't match current version, the module's own `_migrate_v{n}_to_v{n+1}(d)` walks it up.
+Each `to_save_dict()` returns a dict starting with `"_v": <int>`. `from_save_dict(d, version)` starts with shape validation (`if typeof(d) != TYPE_DICTIONARY: return false`) then reads with `.get("key", default)` (forward-compat). A return value of `false` signals "couldn't apply, defaults kept" so `SaveManager` can log a per-slice warning without aborting the whole load.
 
 | Module | Type | Fields | Notes |
 |---|---|---|---|
-| `Stats` | autoload | `_v`, `energy`, `max_energy`, `gold`, `tool_uses: Dictionary` | `tool_uses` is the `pickaxe_stone` ⭐-gate counter |
-| `Inventory` | autoload | `_v`, `slots: [{item_id: String, count: int}, …]` (length 16), `selected_index: int` | Locked slots (10..15) save with empty `item_id`/`count=0` |
-| `WorldClock` | autoload | `_v`, `year`, `season`, `day`, `hour`, `minute` | `apply_offline_catchup` is called inside `from_save_dict` using `root.saved_at_unix` |
-| `ManorFarm` | scene-bound | `_v`, `cells: Dictionary[Vector2i, {state, wetness_timer, watered_timer, growth_progress, was_wet}]` | Mirrors `FarmCellData` fields. `Vector2i` keys serialize natively in binary format. |
-| `DropSystem` | autoload (state in scene) | `_v`, `drops: [{item_id, pos: Vector2, owner_id}, …]` | Walks `_drop_layer().get_children()` (each `Drop` instance) to build list on save; calls `spawn()` per entry on restore. Note: `Drop.tscn` carries a single item per drop — no count field. |
-| `Player` | scene-bound | `_v`, `global_position: Vector2`, `facing: int` (the `Dir` enum value), `player_id: int` | `is_acting`, `action_target_pos`, `tool_node` are transient — skip. `current_tool` is derived from `Inventory.selected_index`. |
+| `Stats` | autoload | `_v`, `energy: int`, `max_energy: int`, `gold: int`, `tool_uses: Dictionary[String,int]` | `tool_uses` is the `pickaxe_stone` ⭐-gate counter |
+| `Inventory` | autoload | `_v`, `slots: Array` (length 16; each `{item_id: String, count: int}`), `selected_index: int` | Locked slots (10..15) save with empty `item_id`/`count=0`. Validate length == 16 and bail to defaults if not. |
+| `WorldClock` | autoload | `_v`, `year: int`, `season: int`, `day: int`, `hour: int`, `minute: int`, `saved_at_unix: float` | `saved_at_unix = Time.get_unix_time_from_system()` at save time. `from_save_dict` calls `apply_offline_catchup(now - saved_at_unix)` to fast-forward the in-game clock. |
+| `ManorFarm` | scene-bound (group `"farm"`) | `_v`, `cells: Dictionary[Vector2i, {state, wetness_timer, watered_timer, growth_progress, was_wet}]` | `Vector2i` keys serialize natively in binary format. **After restoring `_cells`, must call `_render_cell(cell)` for every loaded cell** — `_process()` only repaints cells flagged dirty by runtime deltas, so a fresh load with no repaint leaves the tilemap visually empty. |
+| `DropSpawner` | scene-bound (group `"drop_spawner"`) | `_v`, `drops: Array` (each `{item_id: String, pos: Vector2, owner_id: int}`) | `pos` is the **`Drop.global_position`** (world-stable, not local to the drop layer's transform). Restore calls `DropSpawner.respawn(item_id, global_pos, owner_id)` — a new method that skips the scatter that `spawn()` adds and sets `global_position` directly. |
+| `Player` | persistent (under `Game`, in group `"player"`) | `_v`, `global_position: Vector2`, `facing: int` (the `Dir` enum value), `player_id: int` | `is_acting`, `action_target_pos`, `tool_node` are transient — skip. `current_tool` is derived from `Inventory.selected_index`. **Restored by `Game.gd` after `_spawn_player_at`, not by the world scene.** |
 
-### Load flow (three phases)
+### Bootstrap signal ordering (critical)
 
-The scene-bound pieces (`ManorFarm`, `ManorMining`, `Player`, world drops) can't restore at autoload `_ready` because `Manor.tscn` isn't loaded yet. Three phases:
+`Stats._ready` and `WorldClock._ready` currently call `call_deferred("emit_signal", "energy_changed", energy, max_energy)` and similar — the args are captured at deferral time (= current default values), and the deferred emit fires at end-of-frame. If `SaveManager._ready` mutates `Stats.energy` between the deferral and the emit, the captured default value gets emitted last and **wins the HUD render**, even though the in-variable state is correct.
+
+Fix as part of this feature: refactor `Stats._ready` and `WorldClock._ready` to defer a method call instead of an emit-with-captured-args, so the method reads current state at emit time. Example:
+
+```gdscript
+# Before:
+call_deferred("emit_signal", "energy_changed", energy, max_energy)
+
+# After:
+call_deferred("_emit_initial_signals")
+
+func _emit_initial_signals() -> void:
+    energy_changed.emit(energy, max_energy)
+    gold_changed.emit(gold)
+    # ... other initial-state signals
+```
+
+Plus: each module's `from_save_dict` emits its own state-changed signals after applying loaded values, so HUD subscribers see the loaded values exactly once. The deferred `_emit_initial_signals` then becomes a no-op if a save was loaded (since it just re-emits the now-current values — harmless double-emit, HUD just rerenders identically). On no-save first run, the deferred path is what wires up the initial HUD render — same as today.
+
+This change is in scope of v1 — without it the HUD shows stale defaults on every loaded launch.
+
+### Three-phase load flow
+
+The scene-bound pieces can't restore at autoload `_ready` because the world scene isn't loaded yet. And the persistent player can't restore at autoload `_ready` because `Game.gd._ready` itself runs after autoloads. Three phases:
 
 1. **`SaveManager._ready()`** (autoload, **last** in `[autoload]` order):
-   - Try files in order: `autosave.sav` → `autosave.sav.bak` → `manual.sav` → `manual.sav.bak`. First one that passes magic + length checks wins.
-   - Deserialize with `FileAccess.get_var(false)`.
-   - If `schema_version > current` → refuse to load + log warning, fresh start.
-   - If `schema_version < current` → run `_migrate(data, from_version)` (no-op for v1).
-   - Apply `autoloads.*` slices immediately by calling `from_save_dict` on `Stats`, `Inventory`, `WorldClock`.
-   - Hold `data.scenes` in memory for later consumption.
-   - If no save file found, leave defaults and skip later restore steps.
-2. **`Main.gd._ready()`** runs as `Manor.tscn` loads — world geometry, camera, ground paint, child nodes spawned.
-3. **End of `Main.gd._ready()`** calls `SaveManager.restore_world()`, which:
-   - Finds the world's `ManorFarm` (via group `"manor_farm"`) and `Player` (via group `"player"`).
-   - Calls each node's `from_save_dict(data.scenes.<key>, version)`.
-   - Calls `DropSystem.respawn_drops(data.scenes.drop_system)`.
-   - Clears `data.scenes` (drop the in-memory blob — it's been consumed).
+   - Read save file (magic + length checks; try `save.sav` first, fall through to `save.sav.bak` on validation failure).
+   - If no valid file found: leave defaults, mark `loaded = false`, return.
+   - If `schema_version > current`: refuse, log warning, leave defaults, mark `loaded = false`. (Player may have downgraded the build.)
+   - If `schema_version < current`: run `_migrate(data, from_version)` (no-op for v1).
+   - Apply `autoloads.*` to `Stats` / `Inventory` / `WorldClock` by calling their `from_save_dict`.
+   - **Important:** `WorldClock.from_save_dict` invokes `apply_offline_catchup`, which **emits `day_rollover`** if enough wall-clock time has passed. At this point, `SaveManager` has **not yet connected its own `day_rollover → autosave` hook**, so the catchup-driven rollover doesn't trigger a boot-time autosave. (Hook connection deferred to step 3.)
+   - Cache `data.scenes` in memory for later consumption.
+2. **`Game._ready()`** runs (autoload chain finished, scene tree alive):
+   - `load_world(initial_world)` instances the world, parents under `WorldHost`, calls `_spawn_player_at(w)`.
+   - Then **`SaveManager.restore_after_world_loaded(w)`** is called explicitly from `Game._ready` (added at the end, after `bind_world` calls). It:
+     - Applies `data.scenes.player` to the persistent `Game.player` (overriding the spawn marker if there's a valid saved position).
+     - Looks up `ManorFarm` via `w.get_tree().get_first_node_in_group("farm")` (within the loaded world), applies `data.scenes.manor_farm`, triggers `_render_cell` pass.
+     - Looks up `DropSpawner` via group `"drop_spawner"`, applies `data.scenes.drop_spawner` (uses no-scatter `respawn`).
+     - Clears `data.scenes` (in-memory blob consumed).
+3. **End of `SaveManager.restore_after_world_loaded`** connects the autosave hooks:
+   - `WorldClock.day_rollover.connect(SaveManager._on_day_rollover_autosave)` — only NOW, so the boot-time catchup signal didn't trigger an autosave
+   - `_notification(NOTIFICATION_WM_CLOSE_REQUEST)` is always active — but the save path inside it gates on `_restore_consumed_or_fresh_start` so a corrupt-save boot (where load failed and we're running on defaults) doesn't write those defaults over a still-recoverable `.bak`. If load failed, quit saves NOTHING; the `.bak` survives untouched and the player can recover by deleting `save.sav` manually.
 
-### Save flow (atomic)
+`Game.load_world` may be called again later for map transitions. The save hooks are connected once; subsequent transitions don't re-run `restore_after_world_loaded` (the save was already consumed). New worlds get their state from scratch.
 
+### Save flow (atomic, with explicit error handling)
+
+```gdscript
+func save_now() -> bool:
+    var root = _build_root()                     # to_save_dict on each persistable
+    var payload = var_to_bytes(root, false)
+    DirAccess.make_dir_recursive_absolute(SAVE_DIR)   # var SAVE_DIR := "user://saves/" — overridable by tests
+    var live = SAVE_DIR + "save.sav"
+    var bak  = SAVE_DIR + "save.sav.bak"
+    var tmp  = SAVE_DIR + "save.sav.tmp"
+
+    # 1. Write tmp. If open fails OR any write op leaves an error on the file,
+    #    abort. Use FileAccess.get_error() AFTER writes — that returns the
+    #    instance's last-op error (disk-full, write-fail). FileAccess.get_open_error()
+    #    is static and only covers the open() call.
+    var f = FileAccess.open(tmp, FileAccess.WRITE)
+    if f == null:
+        push_warning("Save: cannot open %s (open_error=%s)" % [tmp, FileAccess.get_open_error()])
+        emit_signal("save_failed", "open_tmp"); return false
+    f.store_string("LMZY")
+    f.store_32(payload.size())
+    f.store_buffer(payload)
+    var write_err = f.get_error()                # ← instance method, catches write failures
+    f.close()
+    if write_err != OK:
+        DirAccess.remove_absolute(tmp)
+        push_warning("Save: write_tmp failed (err=%s)" % write_err)
+        emit_signal("save_failed", "write_tmp"); return false
+
+    # 2. Verify: read tmp back and check magic + length match what we wrote.
+    #    Catches the rare case where the kernel buffered our write but a
+    #    later flush failed silently (some platforms drop store_buffer errors
+    #    on a full disk).
+    var verify = _read_and_validate(tmp, payload.size())
+    if not verify:
+        DirAccess.remove_absolute(tmp)
+        emit_signal("save_failed", "verify_tmp"); return false
+
+    # 3. Rotate: live → bak. If bak exists, delete it first (rename target
+    #    must not exist on most filesystems).
+    if FileAccess.file_exists(live):
+        if FileAccess.file_exists(bak):
+            if DirAccess.remove_absolute(bak) != OK:
+                # Non-fatal: bak slot stuck. Continue — worst case lose backup, not save.
+                push_warning("Save: cannot remove old bak; backup will not rotate")
+        if DirAccess.rename_absolute(live, bak) != OK:
+            # Live couldn't rotate. Abandon tmp; existing live stays intact.
+            DirAccess.remove_absolute(tmp)
+            emit_signal("save_failed", "rotate_live_to_bak"); return false
+
+    # 4. Atomic-publish: tmp → live.
+    if DirAccess.rename_absolute(tmp, live) != OK:
+        # Catastrophic: tmp didn't publish, live is missing. Restore from bak.
+        if FileAccess.file_exists(bak):
+            DirAccess.rename_absolute(bak, live)   # best effort
+        DirAccess.remove_absolute(tmp)
+        emit_signal("save_failed", "publish_tmp_to_live"); return false
+
+    emit_signal("saved")
+    return true
 ```
-1. SaveManager.save_to_slot(slot_name)        # "manual" or "autosave"
-2. root = build_root_dict()                    # calls to_save_dict on each persistable
-3. tmp_path  = "user://saves/{slot}.sav.tmp"
-   bak_path  = "user://saves/{slot}.sav.bak"
-   live_path = "user://saves/{slot}.sav"
-4. write tmp_path:
-      [magic 4B] [length 4B] [store_var(root, false)]
-   flush + close
-5. if live_path exists:
-      if bak_path exists: DirAccess.remove_absolute(bak_path)   # rename target must not exist
-      DirAccess.rename(live_path, bak_path)
-6. DirAccess.rename(tmp_path, live_path)        # atomic on POSIX/NTFS
-7. update meta.cfg (play_time, last_played, day, gold)
-8. emit SaveManager.saved(slot_name, success)
-```
 
-Step 5 is the rolling backup (Stardew's `_old` trick). Step 6 is atomic — if power fails between 5 and 6, the next launch loads `.bak` instead of a half-written file.
+Failure handling rules:
+- **Tmp open / write / verify fails** → live + bak unchanged. Caller retries or surfaces the error.
+- **Live → bak rotate fails** → live + bak unchanged. Tmp deleted. Caller retries.
+- **Tmp → live publish fails** → desperate fallback: restore bak → live so we still have *something* loadable. Surface error.
+
+The `_read_and_validate(path, expected_payload_size)` helper opens the file, reads + checks magic ("LMZY") + length field equals `expected_payload_size`, reads the buffer, and confirms `bytes_to_var` yields a Dictionary. Returns `bool`. Used both during save verification and the actual load.
 
 ### Triggers
 
-| Trigger | Action | Slot |
-|---|---|---|
-| 保存 button click | `SaveManager.save_to_slot("manual")` | `manual.sav` |
-| `WorldClock.day_rollover` signal | `SaveManager.save_to_slot("autosave")` | `autosave.sav` |
-| `NOTIFICATION_WM_CLOSE_REQUEST` | `SaveManager.save_to_slot("autosave")` → `get_tree().quit()` | `autosave.sav` |
+| Trigger | Action |
+|---|---|
+| 保存 button click in Settings modal | `SaveManager.save_now()` |
+| `WorldClock.day_rollover` signal | `SaveManager.save_now()` |
+| `NOTIFICATION_WM_CLOSE_REQUEST` | `SaveManager.save_now()` → `get_tree().quit()` |
 
-To catch `NOTIFICATION_WM_CLOSE_REQUEST`, set `application/config/quit_on_go_back = false` and `application/run/auto_accept_quit = false` in project settings. `SaveManager._notification(what)` handles the event.
+All three triggers call the same `save_now()` and write to the same `save.sav`. There's no separate manual file — the button is a manual force of the same code path.
+
+Project setting change: set `application/run/auto_accept_quit=false` so `NOTIFICATION_WM_CLOSE_REQUEST` reaches the `SaveManager._notification` handler before the engine quits. Don't set `quit_on_go_back=false` — that's Android-specific and unrelated.
+
+Important: `WorldClock.day_rollover` save hook is connected only at the **end** of `restore_after_world_loaded` (see load flow step 3). Catchup-emitted rollovers during boot don't trigger saves.
 
 ### Manual save UI
 
-Add a "保存 / Save" button at the bottom of the Settings modal (next to Apply/Cancel). On click → `Settings.save_game()` → which calls `SaveManager.save_to_slot("manual")` and shows a toast (via existing `Log.system`). The Settings modal stays open after save (player doesn't lose context).
-
-Optional dev-only button in the same panel: "导出 JSON / Export JSON" — writes deserialized current state to `user://save_debug.json` for inspection. Gated behind `OS.is_debug_build()`.
+Add a "保存 / Save" button at the bottom of the Settings modal (next to Apply/Cancel). On click → `SaveManager.save_now()` → write a result line to the HUD's existing log panel via `Log.system("保存成功")` on success or `Log.system("保存失败: <reason>")` on failure. (`Log.system` already pipes into the HUD's LogPanel — same affordance the rest of the game uses to surface system messages to the player. A dedicated toast/popup UI is not in v1.) Modal stays open after save.
 
 ## Versioning + Migration
 
-**Day-one moves** (all cheap, all required from v1):
+**v1 commits to:**
 
-1. **`schema_version: 1`** at root — bumped only on breaking changes that affect the migration dispatcher itself (e.g., changing the autoloads/scenes layout)
-2. **Per-module `_v: 1`** — each module owns its own bump cadence. Module-level migration runs inside `from_save_dict`.
-3. **`SaveManager._migrate(data, from_version)`** — exists as a no-op for v1. Future: `match from_version: 1: data = _migrate_v1_to_v2(data); fallthrough`.
+1. **`schema_version: 1`** at root — bumped only when the migration dispatcher itself needs a different shape (e.g., autoloads/scenes layout changes)
+2. **Per-module `_v: 1`** — each module's `from_save_dict` reads `d.get("_v", 1)` and stores it for future migration logic. v1 has no migration code; the field is reserved.
+3. **`SaveManager._migrate(data, from_version) -> Dictionary`** — exists as identity function for v1. Future: dispatch on `from_version` to run incremental migrations.
 4. **Unknown-field tolerance** — every read uses `.get(key, default)`, never `[]`. Adding fields in v2 doesn't break v1 saves.
 
-**Migration philosophy:** module-level migrations preferred over root-level. Bumping `Inventory._v` from 1 to 2 only requires changes in `Inventory.from_save_dict` — no `SaveManager` change. Root-level `schema_version` is reserved for changes that move keys between autoloads/scenes (rare).
+Module-specific migration ladders are deferred. When the first real schema break lands, that module gets its own `_migrate_v1_to_v2(d)` and the field-reading code starts dispatching on `_v`. Until then, the version field is documentation-only.
 
-## Corruption Protection
+## Corruption + Validation
 
-| Move | Cost | Catches |
-|---|---|---|
-| Atomic write (`tmp` + rename) | ~5 lines | Power loss mid-write, OS crash, antivirus interference during file write |
-| Rolling `.bak` (one-deep) | 2 lines | Atomic-write race conditions; gives recovery from "save succeeded but wrote garbage" bugs |
-| Magic header `"LMZY"` + length prefix | ~10 lines | Half-written files atomic-write missed (rare); manual file corruption; fully truncated files |
-| Try-fallback chain (4 files) | ~5 lines | All of the above, composed |
+| Move | Cost | Catches | Does NOT catch |
+|---|---|---|---|
+| Atomic write (`tmp` + rename) | ~10 lines | Power loss mid-write, OS crash, antivirus interference during file write | Semantic-corruption (wrong shape, wrong values) |
+| Save-time verify (re-read `.tmp` before publishing) | ~5 lines | Buffered-write failures the close() call missed (rare disk-full edge) | Anything semantic |
+| Rolling `.bak` (one-deep) | 3 lines | Structural corruption of `save.sav` — load falls through to `.bak` | Semantic corruption (`.bak` is only reachable if newer file fails magic/length validation; a clean-but-wrong save still wins) |
+| Magic header `"LMZY"` + length prefix | ~10 lines | Half-written files atomic-write missed; manual file corruption; truncated files | Anything semantic |
+| `save.sav` → `.bak` walk on load | ~5 lines | All of the above, composed: corrupt live = try `.bak` | Semantic — covered only when live file fails structural validation |
+| **Module-level shape validation** | ~3 lines per module | `bytes_to_var` happily decodes well-formed garbage into wrong-shape data. Per-module `if typeof(d) != TYPE_DICTIONARY: return false`; per-field type checks where needed (`slots is Array`, `len(slots) == 16`, etc.). | Logic-level bugs in `to_save_dict` (writing wrong data) |
 
-**Deferred (not v1):** CRC/checksum on payload, encryption, save thumbnails, async write. Atomic + rolling + magic catches >95% of real-world corruption.
+**Honest limitation:** semantic corruption (a `to_save_dict` bug that writes valid-but-wrong data, or a player-edited save with internally consistent but malicious values) wins the load and overwrites `.bak` on the next save. Recovering requires either (a) deleting `save.sav` so `.bak` gets loaded, or (b) future work: a load-game UI that lets the player pick the older file. Out of v1 scope.
+
+**Deferred:** CRC/checksum on payload, encryption, save thumbnails, async write, load-game UI. Atomic + verify + bak + magic + shape validation catches >95% of real-world *structural* corruption.
 
 ## Edge Cases
 
 | Case | Handling |
 |---|---|
-| Save dir doesn't exist on first launch | `SaveManager._ready` creates `user://saves/` via `DirAccess.make_dir_recursive_absolute` |
+| Save dir doesn't exist on first launch | `SaveManager.save_now` creates `user://saves/` via `DirAccess.make_dir_recursive_absolute` (idempotent) |
 | All save files missing | Fresh start. Defaults from each module's seed. No error, no warning. |
-| All save files corrupt (magic fails on all 4) | Log warning, fresh start. Future polish: show a "save data corrupted" modal on first run. |
-| `schema_version` > current | Refuse to load. Show warning toast. (Player may have downgraded the game build.) |
-| Player closes window mid-write (between step 4 and step 6 above) | `.tmp` exists but no atomic rename happened. Load skips `.tmp`, falls back to `.bak`. `.tmp` is cleaned up on next save. |
-| `from_save_dict` raises on a single module (e.g., missing nested key) | Catch via `if not data.has(key): continue`; that module gets defaults. Don't fail the whole load over one bad slice. |
-| `DropSystem` restored before `Manor.tscn` `_ready` finishes its world setup | Guarded by `Main.gd._ready` end-of-function call. |
-| `WorldClock` finds `saved_at_unix` far in the past (multiple in-game days) | `apply_offline_catchup` runs as today: at most ONE `day_rollover` signal even if N days passed (matches existing WorldClock contract). |
+| All save files corrupt (magic fails on all 4) | Log warning, fresh start. Future polish: corruption-recovery modal. |
+| `schema_version` > current | Refuse to load. Log warning. Fresh start. (Build downgrade scenario.) |
+| Player closes window mid-write (between tmp write and atomic rename) | `.tmp` exists but no `.sav` rename happened. Load skips `.tmp`, falls back to newest `.sav` / `.sav.bak`. Stale `.tmp` cleaned up on next save by the open-truncate. |
+| `from_save_dict` shape validation fails for one module | That module returns `false`, keeps defaults. SaveManager logs `"save: <module> slice rejected"`. Other modules still load normally. |
+| `WorldClock.apply_offline_catchup` emits `day_rollover` during boot | Autosave hook not yet connected at this point (connected in step 3 of load flow). No boot-time autosave. The `apply_offline_catchup` contract still emits at most ONE `day_rollover` regardless of N days elapsed (existing WorldClock invariant). |
+| `Player` saved-position is outside `Game.world_host`'s current world (e.g., player saved in Manor, save loaded but initial_world is somewhere else) | Restore writes `global_position` anyway. World transitions are intra-session only in v1; load always boots into `initial_world` (`Manor.tscn`). Worth a P2 check once map transitions are real, but a non-issue for v1. |
+| `DropSpawner.respawn` called with unknown `item_id` | Logged as warning, drop skipped. Same behavior as `spawn()` on unknown id. |
+| `ManorFarm._render_cell` called on a cell where the saved state names a planted seed that's since been removed from `ItemRegistry` | The state field is enum-valued (HOLE/SEEDED/WATERED/GROWING), not item-id-valued — no registry coupling here. Plant identity (if added later) gets its own schema break. |
+| Test fixtures spin up `Inventory.add_item` etc. and accumulate state across tests | `SaveManager` reads from `user://saves/` — tests must override the save dir to a temp location. Add `SaveManager.SAVE_DIR` as a `var` (not `const`) so `tests/run_tests.gd._run` can point it at `user://test_saves/` before each save-system test. |
 
 ## Test Plan
 
-**Unit (in `tests/run_tests.gd`):**
+**Unit (in `tests/run_tests.gd` under a new `_run_save_system_tests` section):**
 
-- `Stats.to_save_dict → from_save_dict` roundtrip preserves energy, gold, tool_uses
+- `Stats.to_save_dict → from_save_dict` roundtrip preserves energy, gold, max_energy, tool_uses
 - `Inventory.to_save_dict → from_save_dict` roundtrip preserves all 16 slots + selection
+- `Inventory.from_save_dict` with `slots` length != 16: returns false, defaults kept
+- `Inventory.from_save_dict` with bad shape (not Dictionary): returns false, defaults kept
 - `WorldClock.to_save_dict → from_save_dict` roundtrip preserves year/season/day/hour/minute
-- `WorldClock.from_save_dict` triggers exactly one `day_rollover` when `saved_at_unix` is N days in the past (offline-catchup contract preserved)
-- `ManorFarm.to_save_dict → from_save_dict` roundtrip preserves all cells (after planting + watering + growing some)
-- `DropSystem.to_save_dict → respawn_drops` roundtrip preserves position + item_id
-- `from_save_dict` with `_v` higher than current: refuses (no crash)
-- `from_save_dict` with unknown extra field: ignores it
-- `from_save_dict` with missing field: uses default
+- `WorldClock.from_save_dict` with `saved_at_unix` 2 in-game days in the past: emits exactly ONE `day_rollover` (offline-catchup contract preserved)
+- `ManorFarm.to_save_dict → from_save_dict` roundtrip preserves all cells (after planting + watering + growing)
+- `ManorFarm.from_save_dict` triggers `_render_cell` for every loaded cell (assert via spy on `_render_cell`)
+- `DropSpawner.respawn` does NOT add scatter (output position == input position)
+- `DropSpawner.to_save_dict → respawn` roundtrip preserves position exactly (no scatter drift)
+- `from_save_dict(d, version=99)` (unknown future version): returns false, doesn't crash
 
-**Integration (in `tests/run_tests.gd`):**
+**Integration:**
 
-- `SaveManager.save_to_slot → load on next "launch"` roundtrip preserves every slice
-- `SaveManager.save_to_slot` produces no `.tmp` file after success (rename worked)
-- `SaveManager.save_to_slot` twice: `.bak` contains first save, `.sav` contains second
+- `SaveManager.save_now() → load on next "launch"` roundtrip preserves every slice
+- `save_now` produces no `.tmp` file after success (rename worked)
+- `save_now` twice: `.bak` contains first save's payload, `.sav` contains second
 - Corrupt the `.sav` (truncate to 8 bytes after magic): load falls back to `.bak`
 - Schema version mismatch (write file with `schema_version: 99`): load refuses, fresh start, no crash
-- Save dir doesn't exist: `_ready` creates it without error
+- `save_now` save-time verify fails (force by writing a zero-length payload manually): tmp deleted, live + bak unchanged, error signal emitted
+- Both `save.sav` and `save.sav.bak` corrupt: load returns no-state, fresh start, no crash, quit-time save is suppressed (so we don't overwrite `.bak`)
 
-**E2E (in `tests/run_e2e_save.tscn` — new file):**
+**E2E (new `tests/run_e2e_save.tscn` + `.gd`):**
 
-- Boot `Manor.tscn`, mine 3 rocks, sell 1, plant 1 carrot seed, advance to day 3 → quit → relaunch → assert inventory + gold + day + farm state match
+- Boot `Game.tscn` (the actual real root), mine 3 rocks, sell 1, plant 1 carrot seed, advance to day 3, drop an item on the ground → simulate quit (call `SaveManager.save_now()`) → recreate tree → relaunch → assert inventory + gold + day + farm state + ground drop match
 
 ## File-by-File Change List
 
 **Create:**
-- `scripts/SaveManager.gd` — autoload, ~150 lines
+- `scripts/SaveManager.gd` — autoload, ~180 lines
 - `tests/run_e2e_save.gd` + `.tscn` — new e2e
 
 **Modify (each gains `to_save_dict` + `from_save_dict`):**
-- `scripts/Stats.gd` — add 2 methods, ~20 lines
-- `scripts/Inventory.gd` — add 2 methods, ~25 lines
-- `scripts/WorldClock.gd` — add 2 methods, **delete** `_save_state` / `save_to_disk` / `_load_save` / `SAVE_PATH` / `_notification`-save-hook; preserve `apply_offline_catchup`. Net: roughly even line count.
-- `scripts/ManorFarm.gd` — add 2 methods + iterate `_cells`, ~30 lines
-- `scripts/DropSystem.gd` — add `to_save_dict` + `respawn_drops`, ~30 lines
-- `scripts/Player.gd` — add 2 methods, ~10 lines (add to group `"player"` in `_ready` if not already)
-- `scripts/Main.gd` — call `SaveManager.restore_world()` at end of `_ready`, ~3 lines
-- `scripts/SettingsUI.gd` — add SaveBtn handler, ~5 lines
-- `scenes/SettingsUI.tscn` — add `SaveBtn` node next to Apply/Cancel
-- `project.godot` — register `SaveManager` autoload as **last** entry; set `application/run/auto_accept_quit=false`
-- `tests/run_tests.gd` — add `_run_save_system_tests` section, ~80 lines
+- `scripts/Stats.gd` — add 2 methods (`to_save_dict` / `from_save_dict`). `from_save_dict` emits `energy_changed` / `gold_changed` after applying. Also refactor existing `_ready` so its deferred initial-signal emit uses a method (`_emit_initial_signals`) that reads current state at emit time, not captured args. ~30 lines.
+- `scripts/Inventory.gd` — add 2 methods; `from_save_dict` restores all slots (firing `slot_changed` per slot), then calls `set_selection(saved_index)` which emits `selection_changed` through the normal path. No deferred manual emit. ~25 lines
+- `scripts/WorldClock.gd` — add 2 methods, **delete** `_save_state` / `save_to_disk` / `_load_save` / `SAVE_PATH` / `_notification`-save-hook; preserve `apply_offline_catchup`. `to_save_dict` includes `saved_at_unix`; `from_save_dict` calls `apply_offline_catchup(now - d.saved_at_unix)`. Also refactor `_ready`'s deferred initial emits to a method form (same fix as Stats). Net: roughly even line count.
+- `scripts/ManorFarm.gd` — add 2 methods + iterate `_cells`; `from_save_dict` ends with `for cell in _cells: _render_cell(cell)` to repaint the tilemap. ~35 lines.
+- `scripts/DropSpawner.gd` (the scene-local node under each world's `Systems` bucket) — add `to_save_dict` (walks live children of the drop layer), add `respawn(item_id, exact_pos, owner_id)` (no-scatter variant). ~30 lines. NOT the `DropSystem` autoload facade; that stays untouched.
+- `scripts/Player.gd` — add 2 methods, ~10 lines. Confirm it's already in group `"player"` via `add_to_group` in `_ready` (verify; add if missing).
+- `scripts/Game.gd` — at the **end** of `_ready` (after `load_world(initial_world)`), call `SaveManager.restore_after_world_loaded(_current_world)`. ~3 lines.
+- `scripts/SettingsUI.gd` — add SaveBtn handler (calls `SaveManager.save_now()`, logs result via `Log.system`). ~8 lines.
+- `scenes/SettingsUI.tscn` — add `SaveBtn` node next to Apply/Cancel.
+- `project.godot` — register `SaveManager` autoload as **last** entry; set `application/run/auto_accept_quit=false`.
+- `tests/run_tests.gd` — add `_run_save_system_tests` section, ~90 lines. Tests override `SaveManager.SAVE_DIR` to `user://test_saves/` and clear that dir between cases.
 
-**Roughly:** 1 new autoload + 1 new e2e + 10 modified files. ~5 hours focused work.
+**Roughly:** 1 new autoload + 1 new e2e + 10 modified files. ~5-6 hours focused work.
 
-## Open Risks
+## Open Risks (post-codex revision)
 
 | Risk | Mitigation |
 |---|---|
-| `WorldClock.apply_offline_catchup` is non-trivial and the existing tests rely on its old save path. | The new `from_save_dict` MUST call `apply_offline_catchup` with `Time.get_unix_time_from_system() - root.saved_at_unix`. Add a dedicated unit test for this. |
-| `Inventory.selected_index` restored before `BagSlot` nodes exist (selection signal fires into the void). | Apply `selected_index` AFTER all 16 slots are set, then emit `selection_changed` deferred via `call_deferred("emit_signal", ...)`. |
-| Scene-bound state restores BEFORE `_process` runs on `ManorFarm` (which auto-progresses growth via `_frac_minute`). | First `_process` after restore will continue from the loaded `growth_progress`; nothing to do, but verify in test. |
-| User has unstaged work in `HUD.gd` / `Manor.tscn` / etc. The save system touches multiple files. | Implementer uses stash-dance (`git stash push -- <file>` → edit → commit → `stash pop`) for any file that has unstaged changes at execution time. |
-| `auto_accept_quit=false` change requires user to actually close the window via Cmd+Q or red-button. If they kill the process (`kill -9`), no save. | Acceptable — that's the same behavior as every game. Document in the plan. |
-| First test run on a dev machine may pick up the dev's actual `user://saves/` files. | Tests must use a temp dir (e.g., set `OS.set_environment("SAVE_DIR_OVERRIDE", "user://test_saves")` and have `SaveManager.SAVE_DIR` read it). |
+| `WorldClock.apply_offline_catchup` is non-trivial and the existing unit tests rely on its old save path. | Migrate the tests alongside: existing WorldClock save-test assertions now call `WorldClock.from_save_dict({saved_at_unix: now - 2*day_seconds, ...})` and verify the rollover. Add a fresh test for the new path. |
+| Tests using `SaveManager` step on each other's `user://saves/` files. | `SaveManager.SAVE_DIR` is a `var` (not `const`). Test setup writes `SaveManager.SAVE_DIR = "user://test_saves/"` and clears the dir between cases. |
+| First `DropSpawner.to_save_dict` walks live children of the drop layer — what if those children include non-Drop nodes the world added? | Filter: `if not (child is Drop): continue`. Drop is a class with `class_name Drop` already (per `scripts/Drop.gd`). |
+| `Game.load_world` is called again later (future map transitions). Restore should NOT re-fire. | `SaveManager` has a `_restore_consumed: bool` flag; `restore_after_world_loaded` is a no-op when `_restore_consumed` is true. World transitions get fresh state. |
+| `auto_accept_quit=false` change means killing the process (`kill -9`) skips autosave. | Acceptable. Every game has this behavior. Document in plan. |
+| User has unstaged work in `HUD.gd` / `Manor.tscn` / `Game.gd` / `WorldRoot.gd` / etc. The save system touches Game.gd specifically. | Implementer uses stash-dance for any file that has unstaged changes at execution time. |
+| `DropSpawner.respawn` adds no scatter, but a future caller (e.g., a Drop-cluster system) might depend on `spawn`'s scatter. | Keep `spawn` untouched; `respawn` is additive. The spec leaves the old behavior intact. |
+| Save during a frame where ManorFarm._process is mid-iteration of `dirty` cells. | `_process` mutates `dirty: Array[Vector2i]` (locals) but `_cells` Dictionary writes happen in `_set_state` only. Save reads `_cells` — no torn writes if save runs at a frame boundary (default for signal handlers). |
+| `Player.from_save_dict` overrides the `_spawn_player_at` marker position. Some test scenarios might assume the marker wins. | Existing tests don't load saves, so unaffected. Document in the plan that save-driven position overrides the spawn marker in the v1 contract. |
 
 ## Where to Read Next
 
 - This spec gets a TDD-flavored plan next via `superpowers:writing-plans`
-- Implementation via `superpowers:subagent-driven-development` (one PR — the scope fits in a single feature branch)
-- After save lands, Tasks/Quests panel becomes the next feature on top of it
+- Implementation via `superpowers:subagent-driven-development` (one PR — scope fits in a single feature branch)
+- After save lands, Tasks/Quests panel becomes the next feature
