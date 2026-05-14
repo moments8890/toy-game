@@ -27,6 +27,21 @@ back until the closed loop is shipped and playtested.
 
 ---
 
+## In plain language
+
+You dig a hole, drop in a seed, water it, and harvest it later. The game
+pulls at you from two places: holes you dug fill back in if you don't
+plant within a minute (so you can't pre-dig the whole farm at once),
+and watered tiles dry out, pausing growth until you re-water. Rain
+happens occasionally and auto-waters everything as a relief mechanic.
+Once a crop is ready, harvest at your own pace — no urgency, no
+withering, no rot. The whole flow is shipped today; this doc explains
+the design choices behind it and what's deliberately deferred.
+
+![Farming tile lifecycle: EMPTY → HOLE → SEEDED → WATERED → GROWING → READY, with sickle returning to EMPTY. Hole refills 60s. Watered dries 5s. Rain auto-waters every 90s.](images/farming-hero.svg)
+
+---
+
 ## 1. Current state (graybox baseline)
 
 What's playable today in `lmzy-godot/` as of 2026-05-09:

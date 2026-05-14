@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 280" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif">
+  <defs>
+    <marker id="forgeArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#3d3528"/>
+    </marker>
+    <radialGradient id="forgeFire" cx="0.5" cy="0.4" r="0.5">
+      <stop offset="0" stop-color="#ffe06a"/>
+      <stop offset="0.6" stop-color="#e87b32"/>
+      <stop offset="1" stop-color="#a04020"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="280" fill="#f5edd6"/>
+
+  <!-- Title -->
+  <text x="400" y="28" text-anchor="middle" font-size="13" fill="#3d3528" font-weight="600">Iron pickaxe recipe — multi-input, ⭐-gated, consumes the previous tier</text>
+
+  <!-- Inputs (left side) -->
+  <g transform="translate(40,80)">
+    <!-- Starred stone pickaxe -->
+    <g transform="translate(0,0)">
+      <rect width="120" height="100" rx="8" fill="#fff" stroke="#c9bf9a" stroke-width="1.2"/>
+      <!-- pickaxe icon -->
+      <g transform="translate(60,42)">
+        <line x1="-18" y1="14" x2="18" y2="-14" stroke="#5b3a1a" stroke-width="3.5" stroke-linecap="round"/>
+        <path d="M -8 -22 L 8 -22 L 14 -14 L -2 -2 Z" fill="#aea798" stroke="#5a5448" stroke-width="0.8"/>
+      </g>
+      <!-- Star badge -->
+      <g transform="translate(94,18)">
+        <circle r="11" fill="#d4a747" stroke="#a87a25" stroke-width="1"/>
+        <path d="M 0 -7 L 2 -2 L 7 -2 L 3 1 L 4.5 6 L 0 3 L -4.5 6 L -3 1 L -7 -2 L -2 -2 Z" fill="#fff8d8"/>
+      </g>
+      <text x="60" y="78" text-anchor="middle" font-size="11" fill="#3d3528" font-weight="600">stone pickaxe ⭐</text>
+      <text x="60" y="91" text-anchor="middle" font-size="9" fill="#a05c3a" font-style="italic">×1, used ~20+ times</text>
+    </g>
+
+    <!-- Plus -->
+    <text x="135" y="55" font-size="22" fill="#8a7a5a" font-weight="300">+</text>
+
+    <!-- Rock ×3 -->
+    <g transform="translate(150,0)">
+      <rect width="120" height="100" rx="8" fill="#fff" stroke="#c9bf9a" stroke-width="1.2"/>
+      <g transform="translate(60,42)">
+        <rect x="-22" y="-12" width="22" height="22" rx="3" fill="#aea798"/>
+        <rect x="-12" y="-7" width="22" height="22" rx="3" fill="#b8b1a3"/>
+        <rect x="0" y="-12" width="22" height="22" rx="3" fill="#aea798"/>
+      </g>
+      <text x="60" y="78" text-anchor="middle" font-size="11" fill="#3d3528" font-weight="600">rock ×3</text>
+      <text x="60" y="91" text-anchor="middle" font-size="9" fill="#7a7363" font-style="italic">from mining vein</text>
+    </g>
+
+    <!-- Plus -->
+    <text x="285" y="55" font-size="22" fill="#8a7a5a" font-weight="300">+</text>
+
+    <!-- Iron ore ×3 -->
+    <g transform="translate(300,0)">
+      <rect width="120" height="100" rx="8" fill="#fff" stroke="#c9bf9a" stroke-width="1.2"/>
+      <g transform="translate(60,42)">
+        <rect x="-22" y="-12" width="22" height="22" rx="3" fill="#5d6a78"/>
+        <rect x="-12" y="-7" width="22" height="22" rx="3" fill="#6a7a8a"/>
+        <rect x="0" y="-12" width="22" height="22" rx="3" fill="#5d6a78"/>
+      </g>
+      <text x="60" y="78" text-anchor="middle" font-size="11" fill="#3d3528" font-weight="600">iron ore ×3</text>
+      <text x="60" y="91" text-anchor="middle" font-size="9" fill="#7a7363" font-style="italic">from mining vein</text>
+    </g>
+  </g>
+
+  <!-- Forge arrow + icon -->
+  <g transform="translate(490,130)">
+    <!-- Arrow shaft -->
+    <line x1="-10" y1="0" x2="80" y2="0" stroke="#3d3528" stroke-width="1.6" marker-end="url(#forgeArrow)"/>
+
+    <!-- Forge silhouette below arrow -->
+    <g transform="translate(35,32)">
+      <!-- Forge base -->
+      <rect x="-26" y="-2" width="52" height="20" rx="2" fill="#5b3a1a"/>
+      <rect x="-30" y="14" width="60" height="6" rx="1" fill="#3d2510"/>
+      <!-- Hood -->
+      <path d="M -20 -2 L -28 -28 L 28 -28 L 20 -2 Z" fill="#8a5a3a"/>
+      <!-- Fire opening -->
+      <ellipse cx="0" cy="6" rx="14" ry="8" fill="url(#forgeFire)"/>
+      <!-- Anvil base -->
+      <rect x="-8" y="20" width="16" height="4" fill="#3d2510"/>
+    </g>
+
+    <text x="35" y="78" text-anchor="middle" font-size="11" fill="#3d3528" font-weight="600">forge</text>
+  </g>
+
+  <!-- Output (right side) -->
+  <g transform="translate(620,80)">
+    <rect width="140" height="100" rx="8" fill="#fff7e0" stroke="#d4a747" stroke-width="1.5"/>
+    <g transform="translate(70,42)">
+      <line x1="-22" y1="16" x2="22" y2="-16" stroke="#5b3a1a" stroke-width="4" stroke-linecap="round"/>
+      <path d="M -10 -26 L 10 -26 L 18 -16 L -2 0 Z" fill="#6a7a8a" stroke="#3d4855" stroke-width="1"/>
+      <path d="M -8 -24 L 8 -24 L 14 -18 L 0 -8 Z" fill="#8898a8" opacity="0.5"/>
+    </g>
+    <text x="70" y="78" text-anchor="middle" font-size="11" fill="#3d3528" font-weight="600">iron pickaxe</text>
+    <text x="70" y="91" text-anchor="middle" font-size="9" fill="#5a7a3e" font-style="italic">unlocks copper-rich vein</text>
+  </g>
+
+  <!-- Bottom notes -->
+  <text x="400" y="218" text-anchor="middle" font-size="11" fill="#a05c3a" font-style="italic">Crafting spends 10 player energy</text>
+  <text x="400" y="236" text-anchor="middle" font-size="11" fill="#7a7363" font-style="italic">Forge is placeable furniture — many can sit in your manor; consumes the starred stone pickaxe</text>
+  <text x="400" y="254" text-anchor="middle" font-size="11" fill="#7a7363" font-style="italic">Recipe is free to learn in v1; gold + NPC gating swap in when economy lands</text>
+</svg>

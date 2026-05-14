@@ -82,6 +82,15 @@ const TILE_SIZE := 32
 
 var _player: Node2D = null
 
+# Set by Game.gd's load_world via bind_world(world). Persistent HUD lives
+# at Game level; per-world refs (WorldBounds, Weather, forges) flow through
+# here so map transitions release the old world cleanly. Stays null when
+# HUD lives inside a world scene (legacy Main.tscn graybox path) — _wire_signals
+# falls back to group-wide lookups in that case.
+var _world: Node = null
+var _bound_weather: Node = null
+var _bound_forges: Array[Node] = []
+
 
 func _ready() -> void:
 	add_to_group("hud")
@@ -224,18 +233,64 @@ func _wire_signals() -> void:
 	# Prime the held-row visuals.
 	_on_selection_changed(Inventory.selected_index, Inventory.selected_item_id())
 
-	# Forge entities advertise themselves via the "forge" group. Wire each
-	# instance's interact_requested → ForgeUI so any forge in the scene
-	# opens the same shared panel. Future placement system will add forges
-	# at runtime — see _on_forge_added for the late-arrival path.
+	# Per-world signal wiring (forges, weather). When HUD is persistent via
+	# Game.tscn, bind_world() handles this path; the group-lookup fallback
+	# below still runs for the legacy Main.tscn standalone case where HUD
+	# lives inside the world. _connect_forge and the rain_* connects below
+	# both have idempotency guards, so the double-wire is harmless.
 	for forge in get_tree().get_nodes_in_group("forge"):
 		_connect_forge(forge)
 
 	var weather = get_tree().get_first_node_in_group("weather")
 	if weather != null:
-		weather.rain_started.connect(_on_rain_started)
-		weather.rain_ended.connect(_on_rain_ended)
+		if not weather.rain_started.is_connected(_on_rain_started):
+			weather.rain_started.connect(_on_rain_started)
+		if not weather.rain_ended.is_connected(_on_rain_ended):
+			weather.rain_ended.connect(_on_rain_ended)
 		_on_rain_ended()
+
+
+# Game.gd calls this after instancing a world, before the world is shown
+# to the player. Wires weather + forge signals scoped to this world and
+# re-fits the minimap to the world's WorldBounds.
+func bind_world(w: Node) -> void:
+	if _world != null:
+		unbind_world()
+	_world = w
+	_fit_minimap_to_world()
+	var weather: Node = w.get_node_or_null("Systems/Weather")
+	if weather != null:
+		if not weather.rain_started.is_connected(_on_rain_started):
+			weather.rain_started.connect(_on_rain_started)
+		if not weather.rain_ended.is_connected(_on_rain_ended):
+			weather.rain_ended.connect(_on_rain_ended)
+		_bound_weather = weather
+		_on_rain_ended()
+	# Forges live anywhere under the world (Actors, props, etc.) and join
+	# the "forge" group on _ready, so a tree-wide group sweep is fine.
+	for forge in w.get_tree().get_nodes_in_group("forge"):
+		if forge.get_parent() == null or not w.is_ancestor_of(forge):
+			continue
+		_connect_forge(forge)
+		_bound_forges.append(forge)
+
+
+# Called before swapping worlds: disconnects the per-world signals so the
+# old world can free cleanly and the new bind_world() starts from a clean
+# slate. Safe to call when nothing is bound (no-op).
+func unbind_world() -> void:
+	if _bound_weather != null:
+		if _bound_weather.rain_started.is_connected(_on_rain_started):
+			_bound_weather.rain_started.disconnect(_on_rain_started)
+		if _bound_weather.rain_ended.is_connected(_on_rain_ended):
+			_bound_weather.rain_ended.disconnect(_on_rain_ended)
+		_bound_weather = null
+	for forge in _bound_forges:
+		if is_instance_valid(forge) and forge.has_signal("interact_requested"):
+			if forge.interact_requested.is_connected(_on_forge_interact):
+				forge.interact_requested.disconnect(_on_forge_interact)
+	_bound_forges.clear()
+	_world = null
 
 
 func _setup_minimap_viewport() -> void:
@@ -249,7 +304,40 @@ func _setup_minimap_viewport() -> void:
 	# overlay still updates at 60fps so navigation feels live; only the
 	# underlying world snapshot lags by ~250ms.
 	minimap_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_fit_minimap_to_world()
 	_setup_player_dot()
+
+
+# Center the minimap camera on the world midpoint and zoom out so the
+# whole map fits the viewport (preserves aspect — use the smaller axis).
+# Prefers the bound world (via Game.gd's bind_world) and its WorldBounds
+# child; falls back to current_scene + MAP_COLS / MAP_ROWS constants for
+# the legacy Main.tscn standalone case.
+func _fit_minimap_to_world() -> void:
+	if minimap_camera == null:
+		return
+	var scene: Node = _world if _world != null else get_tree().current_scene
+	if scene == null:
+		return
+	var map_w: float
+	var map_h: float
+	var bounds: Node = scene.get_node_or_null("WorldBounds")
+	if bounds != null and bounds.has_method("size_pixels"):
+		var size: Vector2 = bounds.size_pixels()
+		map_w = size.x
+		map_h = size.y
+	else:
+		var map_cols: int = scene.MAP_COLS if "MAP_COLS" in scene else 50
+		var map_rows: int = scene.MAP_ROWS if "MAP_ROWS" in scene else 29
+		var tile_size: int = scene.TILE_SIZE if "TILE_SIZE" in scene else TILE_SIZE
+		map_w = map_cols * tile_size
+		map_h = map_rows * tile_size
+	minimap_camera.global_position = Vector2(map_w * 0.5, map_h * 0.5)
+	var view: Vector2 = Vector2(minimap_viewport.size)
+	if view.x <= 0.0 or view.y <= 0.0 or map_w <= 0.0 or map_h <= 0.0:
+		return
+	var zoom_fit: float = min(view.x / map_w, view.y / map_h)
+	minimap_camera.zoom = Vector2(zoom_fit, zoom_fit)
 
 
 const MINIMAP_REFRESH := 0.25  # seconds between minimap world-renders
@@ -270,14 +358,18 @@ func _setup_player_dot() -> void:
 
 
 func _draw_player_dot(c: CanvasItem) -> void:
-	# Camera-range rect: outline what the main camera sees. Thin white border;
-	# matches the minimap edges today (map fits viewport) but lights up as a
-	# moving frame once the map outgrows the view and the camera follows.
+	# Camera-range rect: outline what the main camera ACTUALLY shows. The
+	# camera's global_position is the raw transform (= player position when
+	# it's player-parented), but the displayed center is clamped by the
+	# Camera2D limits when the player is near a map edge. Use
+	# get_screen_center_position() so the rect stops moving the same way
+	# the real view does.
 	var main_cam: Camera2D = get_viewport().get_camera_2d()
 	if main_cam != null:
 		var view_world: Vector2 = get_viewport().get_visible_rect().size / main_cam.zoom
-		var top_left := _world_to_minimap(main_cam.global_position - view_world * 0.5)
-		var bottom_right := _world_to_minimap(main_cam.global_position + view_world * 0.5)
+		var cam_center: Vector2 = main_cam.get_screen_center_position()
+		var top_left := _world_to_minimap(cam_center - view_world * 0.5)
+		var bottom_right := _world_to_minimap(cam_center + view_world * 0.5)
 		c.draw_rect(Rect2(top_left, bottom_right - top_left), Color(1, 1, 1, 0.45), false, 1.0)
 
 	if _player == null:

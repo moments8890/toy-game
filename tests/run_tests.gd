@@ -9,17 +9,12 @@ extends Node
 # Each test is a Callable that returns "" on success or an error string.
 # Tests get a fresh tile/rock instance per case (no shared state).
 
-const FarmTileScene = preload("res://scenes/FarmTile.tscn")
-const MiningFieldScene = preload("res://scenes/MiningField.tscn")
-const DropScene = preload("res://scenes/Drop.tscn")
-const PlayerScene = preload("res://scenes/Player.tscn")
-const SkillRowScene = preload("res://scenes/SkillRow.tscn")
-const CharacterSheetScene = preload("res://scenes/CharacterSheet.tscn")
+const DropScene = preload("res://scenes/actors/Drop.tscn")
+const PlayerScene = preload("res://scenes/actors/Player.tscn")
+const SkillRowScene = preload("res://scenes/ui/SkillRow.tscn")
+const CharacterSheetScene = preload("res://scenes/ui/CharacterSheet.tscn")
 
 # Pull constants from the scripts so tests stay in sync if those change.
-const FarmTileGd = preload("res://scripts/FarmTile.gd")
-const MiningFieldGd = preload("res://scripts/MiningField.gd")
-const MiningTileGd = preload("res://scripts/MiningTile.gd")
 const DropGd = preload("res://scripts/Drop.gd")
 
 var passed := 0
@@ -33,11 +28,7 @@ func _ready() -> void:
 	print("=" .repeat(50))
 	print()
 
-	_run_state_machine_tests()
-	_run_time_progression_tests()
-	_run_rain_tests()
-	_run_mining_tests()
-	_run_drop_tests()
+	_run_drop_spawner_tests()
 	_run_world_clock_tests()
 	_run_energy_tests()
 	_run_inventory_tests()
@@ -67,22 +58,6 @@ func _ready() -> void:
 
 # ── Test helpers ─────────────────────────────────────────────────────
 
-func _new_tile() -> Node:
-	# Fresh FarmTile, added to the scene tree so _ready/textures fire.
-	var t = FarmTileScene.instantiate()
-	t.setup(0, 0)
-	add_child(t)
-	return t
-
-
-func _new_field(seed_value: int = 12345) -> Node:
-	# Fresh MiningField with its own seeded RNG so distribution tests are
-	# deterministic. Returns the field; tiles are accessed via field.tiles[y][x].
-	var f = MiningFieldScene.instantiate()
-	add_child(f)
-	f.rng.seed = seed_value
-	return f
-
 
 func _run(name: String, fn: Callable) -> void:
 	# Clean any drop nodes left over from prior tests. Tests should also
@@ -106,387 +81,7 @@ func _run(name: String, fn: Callable) -> void:
 		print("  ✗ %s" % name)
 		print("      %s" % error)
 
-
-# Simulate `seconds` of game time by calling node._process(delta) directly.
-# Use small delta steps so any threshold (e.g. 60s decay) fires correctly.
-func _advance(node: Node, seconds: float, step := 0.1) -> void:
-	var elapsed := 0.0
-	while elapsed < seconds:
-		var d = min(step, seconds - elapsed)
-		node._process(d)
-		elapsed += d
-
-
-# ── State-machine tests (use_tool transitions) ───────────────────────
-
-func _run_state_machine_tests() -> void:
-	print("[state machine]")
-
-	_run("shovel on EMPTY transitions to HOLE", func():
-		var t = _new_tile()
-		var ok = t.use_tool("shovel")
-		var expected = FarmTileGd.State.HOLE
-		var actual = t.state
-		t.queue_free()
-		if not ok: return "use_tool returned false"
-		if actual != expected: return "expected HOLE (%d), got %d" % [expected, actual]
-		return ""
-	)
-
-	_run("shovel on HOLE is no-op (returns false)", func():
-		var t = _new_tile()
-		t.use_tool("shovel")  # → HOLE
-		var ok = t.use_tool("shovel")
-		t.queue_free()
-		return "" if not ok else "shovel should not act on HOLE"
-	)
-
-	_run("seed on HOLE transitions to SEEDED", func():
-		var t = _new_tile()
-		t.use_tool("shovel")
-		var ok = t.use_tool("seed")
-		var actual = t.state
-		t.queue_free()
-		if not ok: return "use_tool seed returned false"
-		if actual != FarmTileGd.State.SEEDED: return "expected SEEDED, got %d" % actual
-		return ""
-	)
-
-	_run("seed on EMPTY is no-op", func():
-		var t = _new_tile()
-		var ok = t.use_tool("seed")
-		t.queue_free()
-		return "" if not ok else "seed should not act on EMPTY"
-	)
-
-	_run("water on SEEDED transitions to WATERED with full wetness", func():
-		var t = _new_tile()
-		t.use_tool("shovel")
-		t.use_tool("seed")
-		var ok = t.use_tool("water")
-		var actual = t.state
-		var wetness = t.wetness_timer
-		t.queue_free()
-		if not ok: return "water returned false"
-		if actual != FarmTileGd.State.WATERED: return "expected WATERED, got %d" % actual
-		if wetness != Tuning.farm_wet_duration: return "expected wetness=%f, got %f" % [Tuning.farm_wet_duration, wetness]
-		return ""
-	)
-
-	_run("water on HOLE is no-op", func():
-		var t = _new_tile()
-		t.use_tool("shovel")
-		var ok = t.use_tool("water")
-		t.queue_free()
-		return "" if not ok else "water should not act on HOLE"
-	)
-
-	_run("sickle on READY transitions to EMPTY", func():
-		var t = _new_tile()
-		t.state = FarmTileGd.State.READY
-		var ok = t.use_tool("sickle")
-		var actual = t.state
-		t.queue_free()
-		if not ok: return "sickle returned false"
-		if actual != FarmTileGd.State.EMPTY: return "expected EMPTY, got %d" % actual
-		return ""
-	)
-
-	_run("sickle on EMPTY is no-op", func():
-		var t = _new_tile()
-		var ok = t.use_tool("sickle")
-		t.queue_free()
-		return "" if not ok else "sickle should not act on EMPTY"
-	)
-
-
-# ── Time-progression tests ───────────────────────────────────────────
-
-func _run_time_progression_tests() -> void:
-	print()
-	print("[time progression]")
-
-	_run("WATERED progresses to GROWING after WATERED_TO_GROWING seconds", func():
-		var t = _new_tile()
-		t.use_tool("shovel"); t.use_tool("seed"); t.use_tool("water")
-		_advance(t, Tuning.farm_sprout_delay + 0.1)
-		var actual = t.state
-		t.queue_free()
-		if actual != FarmTileGd.State.GROWING: return "expected GROWING, got %d" % actual
-		return ""
-	)
-
-	_run("GROWING completes to READY when kept watered through dry-outs", func():
-		var t = _new_tile()
-		t.use_tool("shovel"); t.use_tool("seed"); t.use_tool("water")
-		# Sprout the seed, then advance in small chunks, re-watering whenever
-		# the tile dries. Verifies the player-attentive path to READY.
-		_advance(t, Tuning.farm_sprout_delay + 0.1)
-		var elapsed := 0.0
-		var max_time = Tuning.farm_growth_total * 3.0  # generous timeout for re-water cycles
-		while t.state == FarmTileGd.State.GROWING and elapsed < max_time:
-			if not t.is_wet():
-				t.use_tool("water")
-			_advance(t, 0.5)
-			elapsed += 0.5
-		var actual = t.state
-		t.queue_free()
-		if actual != FarmTileGd.State.READY: return "expected READY after %fs, got %d" % [elapsed, actual]
-		return ""
-	)
-
-	_run("GROWING growth pauses when wetness depletes", func():
-		var t = _new_tile()
-		t.use_tool("shovel"); t.use_tool("seed"); t.use_tool("water")
-		_advance(t, Tuning.farm_sprout_delay + 0.1)  # → GROWING
-		# Drain wetness completely; growth should freeze at whatever progress
-		# was reached during the wet window.
-		_advance(t, Tuning.farm_wet_duration + 1.0)
-		var progress_after_dry = t.growth_progress
-		# Simulate a long dry period
-		_advance(t, 5.0)
-		var progress_later = t.growth_progress
-		t.queue_free()
-		if t.is_wet(): return "tile should be dry after WET_DURATION"
-		if abs(progress_after_dry - progress_later) > 0.001:
-			return "growth_progress changed while dry: %f → %f" % [progress_after_dry, progress_later]
-		return ""
-	)
-
-	_run("GROWING resumes growth when re-watered after drying", func():
-		var t = _new_tile()
-		t.use_tool("shovel"); t.use_tool("seed"); t.use_tool("water")
-		_advance(t, Tuning.farm_sprout_delay + 0.1)
-		_advance(t, Tuning.farm_wet_duration + 1.0)  # dry out
-		var progress_when_dry = t.growth_progress
-		t.use_tool("water")  # re-water — should reset wetness
-		_advance(t, 1.0)  # 1 second of growth
-		var progress_after_rewater = t.growth_progress
-		t.queue_free()
-		if progress_after_rewater <= progress_when_dry:
-			return "growth did not resume after re-watering: %f → %f" % [progress_when_dry, progress_after_rewater]
-		return ""
-	)
-
-	_run("HOLE decays to EMPTY after DECAY_TIME seconds", func():
-		var t = _new_tile()
-		t.use_tool("shovel")
-		_advance(t, Tuning.farm_hole_decay + 0.5, 1.0)
-		var actual = t.state
-		t.queue_free()
-		if actual != FarmTileGd.State.EMPTY: return "expected EMPTY after decay, got %d" % actual
-		return ""
-	)
-
-	_run("HOLE does NOT decay before DECAY_TIME", func():
-		var t = _new_tile()
-		t.use_tool("shovel")
-		_advance(t, Tuning.farm_hole_decay - 5.0, 1.0)
-		var actual = t.state
-		t.queue_free()
-		if actual != FarmTileGd.State.HOLE: return "tile decayed too early, state=%d" % actual
-		return ""
-	)
-
-
-# ── Rain integration tests ───────────────────────────────────────────
-
-func _run_rain_tests() -> void:
-	print()
-	print("[rain]")
-
-	_run("apply_rain on SEEDED transitions to WATERED", func():
-		var t = _new_tile()
-		t.use_tool("shovel"); t.use_tool("seed")
-		t.apply_rain()
-		var actual = t.state
-		var wet = t.wetness_timer
-		t.queue_free()
-		if actual != FarmTileGd.State.WATERED: return "expected WATERED, got %d" % actual
-		if wet != Tuning.farm_wet_duration: return "wetness should be %f, got %f" % [Tuning.farm_wet_duration, wet]
-		return ""
-	)
-
-	_run("apply_rain on HOLE does nothing", func():
-		var t = _new_tile()
-		t.use_tool("shovel")
-		t.apply_rain()
-		var actual = t.state
-		t.queue_free()
-		return "" if actual == FarmTileGd.State.HOLE else "HOLE should be unchanged, got %d" % actual
-	)
-
-	_run("apply_rain on WATERED refreshes wetness", func():
-		var t = _new_tile()
-		t.use_tool("shovel"); t.use_tool("seed"); t.use_tool("water")
-		_advance(t, 0.5)  # tick down some wetness
-		var before = t.wetness_timer
-		t.apply_rain()
-		var after = t.wetness_timer
-		t.queue_free()
-		if after <= before: return "rain did not refresh wetness: %f → %f" % [before, after]
-		if after != Tuning.farm_wet_duration: return "rain should set wetness to WET_DURATION, got %f" % after
-		return ""
-	)
-
-	_run("apply_rain on GROWING dry tile resumes growth on next process tick", func():
-		var t = _new_tile()
-		t.use_tool("shovel"); t.use_tool("seed"); t.use_tool("water")
-		_advance(t, Tuning.farm_sprout_delay + 0.1)
-		_advance(t, Tuning.farm_wet_duration + 1.0)  # dry out during growing
-		var dry_progress = t.growth_progress
-		t.apply_rain()
-		_advance(t, 1.0)
-		var wet_progress = t.growth_progress
-		t.queue_free()
-		if wet_progress <= dry_progress:
-			return "rain did not resume growth: %f → %f" % [dry_progress, wet_progress]
-		return ""
-	)
-
-
-# ── Mining tests (terrain veins, drop spawning, no depletion) ────────
-
-func _run_mining_tests() -> void:
-	print()
-	print("[mining]")
-
-	_run("pickaxe on a mining tile returns true (action succeeded)", func():
-		var f = _new_field()
-		var t = f.tiles[0][0]
-		var ok = t.use_tool("pickaxe_stone")
-		f.queue_free()
-		if not ok: return "use_tool returned false"
-		return ""
-	)
-
-	_run("pickaxe spawns a Drop entity in the scene", func():
-		var f = _new_field()
-		var t = f.tiles[0][0]
-		var before = DropSystem.active_drop_count()
-		t.use_tool("pickaxe_stone")
-		var after = DropSystem.active_drop_count()
-		# Cleanup spawned drops so they don't leak between tests
-		for d in get_tree().get_nodes_in_group("drop"): d.queue_free()
-		f.queue_free()
-		if after != before + 1: return "expected +1 drop, got %d → %d" % [before, after]
-		return ""
-	)
-
-	_run("spawned drop's item id is one of rock/iron_ore/copper_ore", func():
-		var f = _new_field()
-		var t = f.tiles[0][0]
-		t.use_tool("pickaxe_stone")
-		var drops = get_tree().get_nodes_in_group("drop")
-		var id := ""
-		if drops.size() > 0 and drops[0].item_def != null:
-			id = drops[0].item_def.id
-		for d in drops: d.queue_free()
-		f.queue_free()
-		if not (id in ["rock", "iron_ore", "copper_ore"]):
-			return "drop item id %s not in expected set" % id
-		return ""
-	)
-
-	_run("non-pickaxe tools are no-ops on mining tile (no drop spawned)", func():
-		var f = _new_field()
-		var t = f.tiles[0][0]
-		for tool_id in ["shovel", "seed", "water", "sickle"]:
-			t.use_tool(tool_id)
-		var drop_count = DropSystem.active_drop_count()
-		for d in get_tree().get_nodes_in_group("drop"): d.queue_free()
-		f.queue_free()
-		if drop_count > 0: return "non-pickaxe tool spawned %d drops" % drop_count
-		return ""
-	)
-
-	_run("can_use_tool true only for pickaxe", func():
-		var f = _new_field()
-		var t = f.tiles[0][0]
-		var pickaxe_ok = t.can_use_tool("pickaxe_stone")
-		var shovel_ok = t.can_use_tool("shovel")
-		var sickle_ok = t.can_use_tool("sickle")
-		f.queue_free()
-		if not pickaxe_ok: return "pickaxe should be actionable on mining tile"
-		if shovel_ok: return "shovel should NOT be actionable on mining tile"
-		if sickle_ok: return "sickle should NOT be actionable on mining tile"
-		return ""
-	)
-
-	_run("mining tile does not deplete — 100 swings all spawn drops", func():
-		# Bypass the energy gate — this test isolates tile/drop behavior.
-		Stats.max_energy = 999_999
-		Stats.energy = 999_999
-		var f = _new_field()
-		var t = f.tiles[0][0]
-		for _i in range(100):
-			t.use_tool("pickaxe_stone")
-		var count = DropSystem.active_drop_count()
-		for d in get_tree().get_nodes_in_group("drop"): d.queue_free()
-		f.queue_free()
-		if count != 100: return "expected 100 drops, got %d" % count
-		return ""
-	)
-
-	_run("drop distribution roughly matches DROP_TABLE over 1000 swings", func():
-		# Bypass energy gate — this test isolates the drop-table distribution.
-		Stats.max_energy = 999_999
-		Stats.energy = 999_999
-		var f = _new_field(98765)
-		var t = f.tiles[0][0]
-		var total := 1000
-		for _i in range(total):
-			t.use_tool("pickaxe_stone")
-		var counts := {"rock": 0, "iron_ore": 0, "copper_ore": 0}
-		for d in get_tree().get_nodes_in_group("drop"):
-			if d.item_def != null:
-				counts[d.item_def.id] = counts.get(d.item_def.id, 0) + 1
-			d.queue_free()
-		f.queue_free()
-		var checks := [["rock", 0.7, 0.15], ["iron_ore", 0.2, 0.15], ["copper_ore", 0.1, 0.15]]
-		for c in checks:
-			var ore_id: String = c[0]
-			var expected_pct: float = c[1]
-			var slack: float = c[2]
-			var actual_pct: float = float(counts[ore_id]) / float(total)
-			if abs(actual_pct - expected_pct) > slack:
-				return "%s pct %.3f outside expected %.3f ± %.3f" % [ore_id, actual_pct, expected_pct, slack]
-		return ""
-	)
-
-	_run("drop's owner_id matches owner passed to use_tool", func():
-		var f = _new_field()
-		var t = f.tiles[0][0]
-		t.use_tool("pickaxe_stone", 42)
-		var drops = get_tree().get_nodes_in_group("drop")
-		var owner_id: int = drops[0].owner_id if drops.size() > 0 else -1
-		for d in drops: d.queue_free()
-		f.queue_free()
-		if owner_id != 42: return "expected owner_id=42, got %d" % owner_id
-		return ""
-	)
-
-	_run("tile_at returns null outside field bounds", func():
-		var f = _new_field()
-		var outside = f.tile_at(Vector2(-50, -50))
-		var also_outside = f.tile_at(Vector2(f.COLS * f.TILE_SIZE + 50, 0))
-		f.queue_free()
-		if outside != null: return "expected null for negative pos, got tile"
-		if also_outside != null: return "expected null for past-edge pos, got tile"
-		return ""
-	)
-
-	_run("tile_at returns the right tile inside bounds", func():
-		var f = _new_field()
-		var hit = f.tile_at(Vector2(f.TILE_SIZE * 1 + 5, f.TILE_SIZE * 2 + 5))
-		var expected = f.tiles[2][1]
-		f.queue_free()
-		if hit != expected: return "tile_at returned wrong tile"
-		return ""
-	)
-
-
-# ── Drop entity tests (DropSystem + Drop pickup paths) ───────────────
+# ── DropSpawner + Drop pickup tests ──────────────────────────────────
 
 # Lightweight stand-in for Player — implements the duck-typed surface
 # Drop.gd uses (`player_id`, `add_to_inventory`, "player" group).
@@ -521,183 +116,105 @@ func _free_drops_and(node: Node) -> void:
 	node.queue_free()
 
 
-func _run_drop_tests() -> void:
+func _run_drop_spawner_tests() -> void:
 	print()
-	print("[drop entity]")
+	print("[drop spawner]")
 
-	_run("DropSystem.spawn produces a Drop with the right item_def", func():
-		var d: Drop = DropSystem.spawn("rock", Vector2(100, 100))
+	# Fresh DropSpawner under a temp root. The spawner's drop_layer_path
+	# default points at "../../Actors/Drops", which won't resolve in this
+	# bare fixture — that's intentional: spawner falls back to the
+	# "drop_layer" group, then the current_scene, so the spawned drop just
+	# lands under the test runner. Caller queue_free's the root when done.
+	var make_spawner := func() -> DropSpawner:
+		var root := Node2D.new()
+		add_child(root)
+		var s := DropSpawner.new()
+		s.name = "DropSpawner"
+		root.add_child(s)
+		return s
+
+	_run("DropSpawner.spawn produces a Drop with the right item_def", func():
+		var s: DropSpawner = make_spawner.call()
+		var d: Drop = s.spawn("rock", Vector2(100, 100))
 		var id = ""
 		var owner = -1
 		if d != null:
 			if d.item_def != null: id = d.item_def.id
 			owner = d.owner_id
-		_free_drops_and(self if d == null else d)
-		if d == null: return "DropSystem.spawn returned null"
+		_free_drops_and(s.get_parent())
+		if d == null: return "DropSpawner.spawn returned null"
 		if id != "rock": return "expected id=rock, got %s" % id
 		if owner != 0: return "expected default owner_id=0, got %d" % owner
 		return ""
 	)
 
-	_run("DropSystem.spawn with unknown item_id returns null", func():
-		var d = DropSystem.spawn("unobtanium", Vector2.ZERO)
+	_run("DropSpawner.spawn with unknown item_id returns null", func():
+		var s: DropSpawner = make_spawner.call()
+		var d = s.spawn("unobtanium", Vector2.ZERO)
 		if d != null: d.queue_free()
+		s.get_parent().queue_free()
 		if d != null: return "expected null for unknown id"
 		return ""
 	)
 
 	_run("Drop pickup credits Inventory and frees the drop", func():
-		# _on_body_entered is a plain method — works without waiting for
-		# Drop._ready (item_def + owner_id are set in DropSystem.spawn
-		# before add_child). is_queued_for_deletion is true synchronously
-		# after queue_free.
+		var s: DropSpawner = make_spawner.call()
 		var p = _new_player(0)
-		var d: Drop = DropSystem.spawn("rock", Vector2(0, 0), 0)
+		var d: Drop = s.spawn("rock", Vector2(0, 0), 0)
 		d._on_body_entered(p)
 		var count: int = Inventory.count_of("rock")
 		var queued_free: bool = d.is_queued_for_deletion()
 		p.queue_free()
+		s.get_parent().queue_free()
 		if count != 1: return "expected inventory['rock']=1, got %d" % count
 		if not queued_free: return "drop should be queued_for_deletion after pickup"
 		return ""
 	)
 
 	_run("Drop rejects pickup from a player with mismatched owner_id", func():
-		var p = _new_player(99)        # different from drop's owner
-		var d: Drop = DropSystem.spawn("rock", Vector2(0, 0), 0)
+		var s: DropSpawner = make_spawner.call()
+		var p = _new_player(99)
+		var d: Drop = s.spawn("rock", Vector2(0, 0), 0)
 		d._on_body_entered(p)
 		var count: int = Inventory.count_of("rock")
 		var queued_free: bool = d.is_queued_for_deletion()
 		p.queue_free()
 		d.queue_free()
+		s.get_parent().queue_free()
 		if count != 0: return "wrong-owner pickup credited %d to inventory" % count
 		if queued_free: return "drop should still be alive after rejected pickup"
 		return ""
 	)
 
 	_run("Drop with matching owner_id (non-zero) accepts pickup", func():
+		var s: DropSpawner = make_spawner.call()
 		var p = _new_player(7)
-		var d: Drop = DropSystem.spawn("iron_ore", Vector2(0, 0), 7)
+		var d: Drop = s.spawn("iron_ore", Vector2(0, 0), 7)
 		d._on_body_entered(p)
 		var count: int = Inventory.count_of("iron_ore")
 		p.queue_free()
+		s.get_parent().queue_free()
 		if count != 1: return "MP-style owner-matched pickup failed: count=%d" % count
 		return ""
 	)
 
 	_run("Tuning.drop_pickup_lifetime default is 60 seconds", func():
-		# Defaults match DROP_SYSTEM.md §2 spec. Tests that need shorter
-		# lifetimes assign Tuning.drop_pickup_lifetime directly (see
-		# the expiry test below); designers/playtesters override via
-		# config/tuning.json.
 		if Tuning.drop_pickup_lifetime != 60.0:
 			return "expected default 60.0, got %f" % Tuning.drop_pickup_lifetime
 		return ""
 	)
 
 	_run("Drop expires (queue_frees) after Tuning.drop_pickup_lifetime via _process", func():
-		# Override lifetime to a tiny value, simulate a single _process
-		# tick well past it, verify drop is queued for deletion.
-		# Restore original value at end so other tests aren't affected.
 		var snap = Tuning.snapshot()
 		Tuning.drop_pickup_lifetime = 0.05
-		var d: Drop = DropSystem.spawn("rock", Vector2(0, 0), 0)
-		# Backdate spawn time so the next _process sees elapsed >= lifetime.
+		var s: DropSpawner = make_spawner.call()
+		var d: Drop = s.spawn("rock", Vector2(0, 0), 0)
 		d.spawn_time_ms -= 200
 		d._process(0.0)
 		var queued: bool = d.is_queued_for_deletion()
 		Tuning.restore(snap)
+		s.get_parent().queue_free()
 		if not queued: return "drop did not queue_free at expiry"
-		return ""
-	)
-
-	_run("MiningTile.use_tool spawns Drop owned by the swinger", func():
-		# Integration: producer → DropSystem → Drop with right owner.
-		var f = _new_field()
-		var t = f.tiles[0][0]
-		t.use_tool("pickaxe_stone", 5)
-		var drops = get_tree().get_nodes_in_group("drop")
-		var owner_id: int = drops[0].owner_id if drops.size() > 0 else -1
-		for d in drops: d.queue_free()
-		f.queue_free()
-		if owner_id != 5: return "expected owner_id=5, got %d" % owner_id
-		return ""
-	)
-
-	_run("FarmTile sickle on READY spawns a 'crop' drop", func():
-		var t = _new_tile()
-		t.state = FarmTileGd.State.READY
-		t.use_tool("sickle", 0)
-		var drops = get_tree().get_nodes_in_group("drop")
-		var ok: bool = drops.size() == 1 and drops[0].item_def != null and drops[0].item_def.id == "crop"
-		for d in drops: d.queue_free()
-		t.queue_free()
-		if not ok: return "expected exactly one 'crop' drop, got %d drops" % drops.size()
-		return ""
-	)
-
-	_run("FarmTile shovel/seed/water do not spawn drops", func():
-		var t = _new_tile()
-		t.use_tool("shovel")  # → HOLE
-		t.use_tool("seed")    # → SEEDED
-		t.use_tool("water")   # → WATERED
-		var count = DropSystem.active_drop_count()
-		for d in get_tree().get_nodes_in_group("drop"): d.queue_free()
-		t.queue_free()
-		if count != 0: return "expected 0 drops from non-sickle, got %d" % count
-		return ""
-	)
-
-	# Bug repro: in the farming visual demo, Scenario 3's harvest sometimes
-	# didn't credit the crop because the dry-pause re-water loop ate enough
-	# real time that the drop's lifetime ran out before the walk-over.
-	# This locks down the contract: if a crop drop expires unpickup'd, the
-	# player's inventory must NOT increment. (The visual demo bug is a
-	# *too-short-lifetime* config issue, not a credit-leak bug — this test
-	# proves credits only flow through pickup, never through expiry.)
-	_run("sickle drop that expires unpickup'd does NOT credit inventory", func():
-		var snap = Tuning.snapshot()
-		Tuning.drop_pickup_lifetime = 0.05
-		var p = _new_player(0)
-		var t = _new_tile()
-		t.state = FarmTileGd.State.READY
-		t.use_tool("sickle", 0)  # spawns crop drop, transitions tile → EMPTY
-		# Simulate the player taking too long: backdate every drop's
-		# spawn_time and tick _process so they hit the lifetime check.
-		for d in get_tree().get_nodes_in_group("drop"):
-			d.spawn_time_ms -= 200  # well past 0.05s lifetime
-			d._process(0.0)
-		var inv_count: int = Inventory.count_of("crop")
-		var any_alive: bool = false
-		for d in get_tree().get_nodes_in_group("drop"):
-			if not d.is_queued_for_deletion(): any_alive = true
-		Tuning.restore(snap)
-		p.queue_free()
-		t.queue_free()
-		if inv_count != 0: return "expired drop credited %d to inventory" % inv_count
-		if any_alive: return "drop should be queued_for_deletion after lifetime"
-		return ""
-	)
-
-	# Sister test: same setup, but the player walks over BEFORE the lifetime
-	# elapses. Inventory should be credited exactly once. Confirms pickup
-	# beats expiry when timing is favorable.
-	_run("sickle drop picked up before lifetime credits inventory", func():
-		var snap = Tuning.snapshot()
-		Tuning.drop_pickup_lifetime = 60.0  # plenty of time
-		var p = _new_player(0)
-		var t = _new_tile()
-		t.state = FarmTileGd.State.READY
-		t.use_tool("sickle", 0)
-		# Pick up the drop immediately by simulating body_entered on the
-		# fake player. (Walk-over auto-pickup uses the same path.)
-		for d in get_tree().get_nodes_in_group("drop"):
-			d._on_body_entered(p)
-		var inv_count: int = Inventory.count_of("crop")
-		Tuning.restore(snap)
-		p.queue_free()
-		t.queue_free()
-		if inv_count != 1: return "expected inventory['crop']=1, got %d" % inv_count
 		return ""
 	)
 
@@ -845,6 +362,19 @@ func _run_world_clock_tests() -> void:
 func _run_energy_tests() -> void:
 	print("[energy]")
 
+	_run("Stats deferred initial emit reads current state (not captured)", func():
+		Stats.energy = 0
+		var captured := {"value": -1}
+		var cb := func(v: int, _m: int): captured["value"] = v
+		Stats.energy_changed.connect(cb)
+		Stats.energy = 99
+		Stats._emit_initial_signals()
+		Stats.energy_changed.disconnect(cb)
+		if captured["value"] != 99:
+			return "expected 99 (read-at-emit), got %d" % captured["value"]
+		return ""
+	)
+
 	_run("try_spend reduces energy and returns true when affordable", func():
 		Stats.energy = 50
 		var ok: bool = Stats.try_spend(20)
@@ -886,68 +416,6 @@ func _run_energy_tests() -> void:
 				return "%s expected %d, got %d" % [tool_id, checks[tool_id], got]
 		if Stats.cost_for("unknown") != 0:
 			return "unknown tool should cost 0"
-		return ""
-	)
-
-	_run("FarmTile.use_tool no-ops + drops nothing when too tired", func():
-		Stats.energy = 0
-		var t = _new_tile()
-		var ok = ToolAction.try_use(null, "shovel", t)
-		var after_state = t.state
-		t.queue_free()
-		if ok: return "use_tool should fail at 0 energy"
-		if after_state != FarmTileGd.State.EMPTY: return "tile state mutated despite empty energy"
-		return ""
-	)
-
-	_run("FarmTile sickle at zero energy spawns no drop and leaves tile READY", func():
-		Stats.energy = 0
-		var t = _new_tile()
-		t.state = FarmTileGd.State.READY
-		var ok = ToolAction.try_use(null, "sickle", t)
-		var pre_drops: int = get_tree().get_nodes_in_group("drop").size()
-		var after_state = t.state
-		t.queue_free()
-		if ok: return "sickle should fail at 0 energy"
-		if after_state != FarmTileGd.State.READY: return "tile should remain READY when sickle fails"
-		if pre_drops != 0: return "expected 0 drops, got %d" % pre_drops
-		return ""
-	)
-
-	_run("MiningTile pickaxe at zero energy spawns no drop", func():
-		Stats.energy = 0
-		var f = _new_field()
-		var t = f.tiles[0][0]
-		var ok = ToolAction.try_use(null, "pickaxe_stone", t)
-		var drops: int = get_tree().get_nodes_in_group("drop").size()
-		f.queue_free()
-		if ok: return "pickaxe should fail at 0 energy"
-		if drops != 0: return "expected 0 drops, got %d" % drops
-		return ""
-	)
-
-	_run("FarmTile.use_tool spends energy on success", func():
-		Stats.energy = 100
-		var t = _new_tile()
-		ToolAction.try_use(null, "shovel", t)
-		var post := Stats.energy
-		t.queue_free()
-		var expected := 100 - Tuning.energy_cost_shovel
-		if post != expected:
-			return "expected %d after shovel, got %d" % [expected, post]
-		return ""
-	)
-
-	_run("MiningTile.use_tool spends pickaxe cost on success", func():
-		Stats.energy = 100
-		var f = _new_field()
-		var t = f.tiles[0][0]
-		ToolAction.try_use(null, "pickaxe_stone", t)
-		var post := Stats.energy
-		f.queue_free()
-		var expected := 100 - Tuning.energy_cost_pickaxe
-		if post != expected:
-			return "expected %d after pickaxe, got %d" % [expected, post]
 		return ""
 	)
 
@@ -1004,79 +472,6 @@ func _run_energy_tests() -> void:
 		return ""
 	)
 
-	# End-to-end loop: shovel-spam drains energy → next shovel blocks →
-	# eat a crop → energy returns → next shovel succeeds again. Catches
-	# signal-wiring / ordering bugs unit tests above don't surface.
-	_run("drain → too-tired → eat → recover → swing again", func():
-		var p = _new_real_player(0)
-		Inventory.add_item("crop", 1)  # one bite in pocket
-		# Locate + select the crop slot so eat_selected can act on it.
-		var crop_slot := -1
-		for i in Inventory.UNLOCKED:
-			var s = Inventory.slot_at(i)
-			if s.item_id == "crop":
-				crop_slot = i
-				break
-		Inventory.set_selection(crop_slot)
-		# Cap energy at exactly the cost of one shovel so the second swing
-		# blocks deterministically. Reset() inside _run already brought
-		# us to 100/100; clamp down to 1 here.
-		Stats.max_energy = Tuning.energy_cost_shovel
-		Stats.energy = Tuning.energy_cost_shovel
-
-		var t1 = _new_tile()
-		var first: bool = ToolAction.try_use(p, "shovel", t1)
-		var energy_after_first: int = Stats.energy
-		var state_after_first = t1.state
-
-		# Need a fresh tile because the first one is now in HOLE state and
-		# shovel on HOLE no-ops (would mask the energy gate).
-		var t2 = _new_tile()
-		var blocked: bool = ToolAction.try_use(p, "shovel", t2)
-		var energy_after_blocked: int = Stats.energy
-		var state_blocked = t2.state
-
-		var ate: bool = p.eat_selected()
-		var energy_after_eat: int = Stats.energy
-		var crop_after_eat: int = Inventory.count_of("crop")
-
-		# After eating, energy should cover at least one more shovel swing.
-		var third: bool = ToolAction.try_use(p, "shovel", t2)
-		var energy_after_third: int = Stats.energy
-		var state_after_third = t2.state
-
-		t1.queue_free(); t2.queue_free(); p.queue_free()
-
-		if not first: return "first shovel should succeed"
-		if energy_after_first != 0:
-			return "expected 0 energy after first swing, got %d" % energy_after_first
-		if state_after_first != FarmTileGd.State.HOLE:
-			return "first tile should be HOLE, got %d" % state_after_first
-
-		if blocked: return "second shovel should fail at 0 energy"
-		if energy_after_blocked != 0:
-			return "energy mutated despite blocked swing: %d" % energy_after_blocked
-		if state_blocked != FarmTileGd.State.EMPTY:
-			return "second tile should remain EMPTY when blocked, got %d" % state_blocked
-
-		if not ate: return "eat_selected returned false but a crop was in inventory"
-		if crop_after_eat != 0:
-			return "expected crop=0 after eating, got %d" % crop_after_eat
-
-		# Eating gains food_energy clamped at max — max is now low (=cost),
-		# so post-eat energy clamps at the cap.
-		var def: ItemDef = ItemRegistry.get_def("crop")
-		var expected_after_eat: int = min(Stats.max_energy, def.food_energy)
-		if energy_after_eat != expected_after_eat:
-			return "expected energy=%d after eat, got %d" % [expected_after_eat, energy_after_eat]
-
-		if not third: return "third shovel should succeed after eating"
-		if state_after_third != FarmTileGd.State.HOLE:
-			return "third tile should be HOLE after recovery"
-		if energy_after_third != expected_after_eat - Tuning.energy_cost_shovel:
-			return "expected energy=%d after third swing, got %d" % [expected_after_eat - Tuning.energy_cost_shovel, energy_after_third]
-		return ""
-	)
 
 
 func _run_character_sheet_tests() -> void:
@@ -1251,7 +646,7 @@ func _run_character_sheet_tests() -> void:
 	)
 
 	_run("HUD instances CharacterSheet and _on_action('char') toggles it", func():
-		var hud_scene = preload("res://scenes/HUD.tscn")
+		var hud_scene = preload("res://scenes/ui/HUD.tscn")
 		var hud = hud_scene.instantiate()
 		add_child(hud)
 		# `_on_action` is a direct method call — it doesn't depend on the
@@ -1461,7 +856,7 @@ func _run_forge_tool_use_tests() -> void:
 	)
 
 	_run("HUD star_badge is hidden at startup with no tool used", func():
-		var hud = preload("res://scenes/HUD.tscn").instantiate()
+		var hud = preload("res://scenes/ui/HUD.tscn").instantiate()
 		add_child(hud)
 		var badge: Label = hud.get_node_or_null("BagPanel/VB/HeldRow/HeldBox/StarBadge")
 		var visible_at_start: bool = badge.visible if badge != null else true
@@ -1475,7 +870,7 @@ func _run_forge_tool_use_tests() -> void:
 		Stats.energy = 100
 		for i in Tuning.forge_star_threshold_pickaxe_stone:
 			Stats.try_spend_for("pickaxe_stone")
-		var hud = preload("res://scenes/HUD.tscn").instantiate()
+		var hud = preload("res://scenes/ui/HUD.tscn").instantiate()
 		add_child(hud)
 		hud._on_selection_changed(0, "pickaxe_stone")
 		var badge: Label = hud.get_node_or_null("BagPanel/VB/HeldRow/HeldBox/StarBadge")
@@ -1490,7 +885,7 @@ func _run_forge_tool_use_tests() -> void:
 		Stats.energy = 100
 		for i in Tuning.forge_star_threshold_pickaxe_stone:
 			Stats.try_spend_for("pickaxe_stone")
-		var hud = preload("res://scenes/HUD.tscn").instantiate()
+		var hud = preload("res://scenes/ui/HUD.tscn").instantiate()
 		add_child(hud)
 		hud._on_selection_changed(0, "pickaxe_stone")
 		hud._on_selection_changed(0, "shovel")
@@ -1514,7 +909,7 @@ func _run_forge_tool_use_tests() -> void:
 				pick_idx = i
 				break
 		Inventory.set_selection(pick_idx)
-		var hud = preload("res://scenes/HUD.tscn").instantiate()
+		var hud = preload("res://scenes/ui/HUD.tscn").instantiate()
 		add_child(hud)
 		hud._on_selection_changed(pick_idx, "pickaxe_stone")
 		var badge: Label = hud.get_node_or_null("BagPanel/VB/HeldRow/HeldBox/StarBadge")
@@ -1735,7 +1130,7 @@ func _run_forge_entity_tests() -> void:
 	print("[forge entity]")
 
 	_run("Forge.tscn instantiates and joins the 'forge' group", func():
-		var forge = preload("res://scenes/Forge.tscn").instantiate()
+		var forge = preload("res://scenes/actors/Forge.tscn").instantiate()
 		add_child(forge)
 		var in_group: bool = forge.is_in_group("forge")
 		forge.queue_free()
@@ -1744,7 +1139,7 @@ func _run_forge_entity_tests() -> void:
 	)
 
 	_run("Forge emits interact_requested on left-click input_event", func():
-		var forge = preload("res://scenes/Forge.tscn").instantiate()
+		var forge = preload("res://scenes/actors/Forge.tscn").instantiate()
 		add_child(forge)
 		var emissions: Array = []
 		var cb := func(node): emissions.append(node)
@@ -1767,7 +1162,7 @@ func _run_forge_entity_tests() -> void:
 	)
 
 	_run("Forge marks left-click as input-handled so Player doesn't shadow-swing", func():
-		var forge = preload("res://scenes/Forge.tscn").instantiate()
+		var forge = preload("res://scenes/actors/Forge.tscn").instantiate()
 		add_child(forge)
 		var event := InputEventMouseButton.new()
 		event.button_index = MOUSE_BUTTON_LEFT
@@ -1787,7 +1182,7 @@ func _run_forge_entity_tests() -> void:
 	)
 
 	_run("Forge ignores right-click and mouse-release events", func():
-		var forge = preload("res://scenes/Forge.tscn").instantiate()
+		var forge = preload("res://scenes/actors/Forge.tscn").instantiate()
 		add_child(forge)
 		var emissions: Array = []
 		var cb := func(_node): emissions.append(true)
@@ -1818,7 +1213,7 @@ func _run_forge_ui_tests() -> void:
 	print("[forge ui]")
 
 	_run("ForgeUI starts hidden", func():
-		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
+		var ui = preload("res://scenes/ui/ForgeUI.tscn").instantiate()
 		add_child(ui)
 		var hidden_at_start: bool = not ui.visible
 		ui.queue_free()
@@ -1827,7 +1222,7 @@ func _run_forge_ui_tests() -> void:
 	)
 
 	_run("ForgeUI.open(player) shows the panel and binds player", func():
-		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
+		var ui = preload("res://scenes/ui/ForgeUI.tscn").instantiate()
 		add_child(ui)
 		var p = _new_real_player(0)
 		ui.open(p)
@@ -1839,7 +1234,7 @@ func _run_forge_ui_tests() -> void:
 	)
 
 	_run("ForgeUI.close() hides the panel", func():
-		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
+		var ui = preload("res://scenes/ui/ForgeUI.tscn").instantiate()
 		add_child(ui)
 		var p = _new_real_player(0)
 		ui.open(p)
@@ -1852,7 +1247,7 @@ func _run_forge_ui_tests() -> void:
 	)
 
 	_run("ForgeUI renders one row per recipe in Recipes.RECIPES", func():
-		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
+		var ui = preload("res://scenes/ui/ForgeUI.tscn").instantiate()
 		add_child(ui)
 		var p = _new_real_player(0)
 		ui.open(p)
@@ -1865,7 +1260,7 @@ func _run_forge_ui_tests() -> void:
 	)
 
 	_run("ForgeUI rows surface output id and energy_cost", func():
-		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
+		var ui = preload("res://scenes/ui/ForgeUI.tscn").instantiate()
 		add_child(ui)
 		var p = _new_real_player(0)
 		ui.open(p)
@@ -1883,7 +1278,7 @@ func _run_forge_ui_tests() -> void:
 	)
 
 	_run("ForgeUI Craft button calls Recipes.try_craft for the bound recipe", func():
-		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
+		var ui = preload("res://scenes/ui/ForgeUI.tscn").instantiate()
 		add_child(ui)
 		var p = _new_real_player(0)
 		Inventory.add_item("rock", 5)
@@ -1901,7 +1296,7 @@ func _run_forge_ui_tests() -> void:
 	)
 
 	_run("ForgeUI Esc (ui_cancel) closes when visible, no-ops when hidden", func():
-		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
+		var ui = preload("res://scenes/ui/ForgeUI.tscn").instantiate()
 		add_child(ui)
 		var event := InputEventAction.new()
 		event.action = "ui_cancel"
@@ -1921,9 +1316,9 @@ func _run_forge_ui_tests() -> void:
 
 	_run("HUD opens its ForgeUI when a Forge fires interact_requested", func():
 		var p = _new_real_player(0)
-		var forge = preload("res://scenes/Forge.tscn").instantiate()
+		var forge = preload("res://scenes/actors/Forge.tscn").instantiate()
 		add_child(forge)
-		var hud = preload("res://scenes/HUD.tscn").instantiate()
+		var hud = preload("res://scenes/ui/HUD.tscn").instantiate()
 		add_child(hud)
 		# Drive the wiring directly — _wire_signals is call_deferred from
 		# HUD._ready and won't have fired in this synchronous test. The
@@ -1947,7 +1342,7 @@ func _run_forge_ui_tests() -> void:
 	)
 
 	_run("ForgeUI scrim click closes the panel", func():
-		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
+		var ui = preload("res://scenes/ui/ForgeUI.tscn").instantiate()
 		add_child(ui)
 		var p = _new_real_player(0)
 		ui.open(p)
@@ -1973,7 +1368,7 @@ func _run_forge_ui_tests() -> void:
 	_run("ForgeUI Esc consumes the event — bag selection survives", func():
 		Inventory.add_item("rock", 1)
 		Inventory.set_selection(5)
-		var ui = preload("res://scenes/ForgeUI.tscn").instantiate()
+		var ui = preload("res://scenes/ui/ForgeUI.tscn").instantiate()
 		add_child(ui)
 		var p = _new_real_player(0)
 		ui.open(p)
@@ -2007,7 +1402,7 @@ func _run_forge_polish_tests() -> void:
 	const HUDGd = preload("res://scripts/HUD.gd")
 
 	_run("HUD tints held icon with stone color when current tool is pickaxe_stone", func():
-		var hud = preload("res://scenes/HUD.tscn").instantiate()
+		var hud = preload("res://scenes/ui/HUD.tscn").instantiate()
 		add_child(hud)
 		hud._on_selection_changed(0, "pickaxe_stone")
 		var tint: Color = hud.held_icon.modulate
@@ -2019,7 +1414,7 @@ func _run_forge_polish_tests() -> void:
 	)
 
 	_run("HUD tints held icon with iron color when current tool is pickaxe_iron", func():
-		var hud = preload("res://scenes/HUD.tscn").instantiate()
+		var hud = preload("res://scenes/ui/HUD.tscn").instantiate()
 		add_child(hud)
 		hud._on_selection_changed(0, "pickaxe_iron")
 		var tint: Color = hud.held_icon.modulate
@@ -2031,7 +1426,7 @@ func _run_forge_polish_tests() -> void:
 	)
 
 	_run("HUD resets held icon tint to white for non-pickaxe tools", func():
-		var hud = preload("res://scenes/HUD.tscn").instantiate()
+		var hud = preload("res://scenes/ui/HUD.tscn").instantiate()
 		add_child(hud)
 		hud._on_selection_changed(0, "pickaxe_iron")  # tinted
 		hud._on_selection_changed(0, "shovel")        # should reset
@@ -2384,7 +1779,7 @@ func _run_per_slot_sell_tests() -> void:
 	_run("HUD InfoBtn stays visible on empty selection; Use+Sell hide", func():
 		Inventory.add_item("rock", 1)
 		Inventory.remove_from_slot(5, 1)  # slot 5 now empty
-		var hud = preload("res://scenes/HUD.tscn").instantiate()
+		var hud = preload("res://scenes/ui/HUD.tscn").instantiate()
 		add_child(hud)
 		hud._on_selection_changed(5, "")
 		var info_visible: bool = hud.info_btn.visible

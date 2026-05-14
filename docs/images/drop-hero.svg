@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 240" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif">
+  <defs>
+    <marker id="dropArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#3d3528"/>
+    </marker>
+    <marker id="dropArrowDanger" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#a05c3a"/>
+    </marker>
+  </defs>
+
+  <rect width="800" height="240" fill="#f5edd6"/>
+
+  <!-- Title -->
+  <text x="400" y="28" text-anchor="middle" font-size="13" fill="#3d3528" font-weight="600">Drop lifecycle — one shared mechanic across mining, harvest, future gathering</text>
+
+  <!-- Stage 1: Producer (swing/harvest) -->
+  <g transform="translate(60,80)">
+    <rect width="140" height="100" rx="8" fill="#fff" stroke="#c9bf9a" stroke-width="1.2"/>
+    <g transform="translate(70,45)">
+      <!-- player figure -->
+      <ellipse cx="0" cy="22" rx="14" ry="4" fill="#000" opacity="0.18"/>
+      <circle cx="0" cy="-2" r="9" fill="#a05c3a"/>
+      <circle cx="0" cy="-12" r="5" fill="#e8c8a4"/>
+      <!-- swing arc -->
+      <path d="M 8 -8 Q 22 -22 28 -6" stroke="#5b3a1a" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <line x1="22" y1="-18" x2="32" y2="-6" stroke="#888" stroke-width="2.5" stroke-linecap="round"/>
+    </g>
+    <text x="70" y="80" text-anchor="middle" font-size="11" fill="#3d3528" font-weight="600">producer action</text>
+    <text x="70" y="93" text-anchor="middle" font-size="9" fill="#7a7363" font-style="italic">swing / harvest / chop</text>
+  </g>
+
+  <!-- Arrow 1 -->
+  <line x1="205" y1="130" x2="245" y2="130" stroke="#3d3528" stroke-width="1.5" marker-end="url(#dropArrow)"/>
+  <text x="225" y="120" text-anchor="middle" font-size="10" fill="#3d3528" font-style="italic">spawns</text>
+
+  <!-- Stage 2: Drop on ground (with timer ring + bob arrow) -->
+  <g transform="translate(255,80)">
+    <rect width="140" height="100" rx="8" fill="#fff" stroke="#c9bf9a" stroke-width="1.2"/>
+    <!-- Ground line -->
+    <line x1="20" y1="80" x2="120" y2="80" stroke="#8b6f47" stroke-width="1.5" stroke-dasharray="3,2"/>
+    <!-- Drop sprite (rock) -->
+    <g transform="translate(70,52)">
+      <!-- shadow -->
+      <ellipse cx="0" cy="22" rx="10" ry="3" fill="#000" opacity="0.18"/>
+      <!-- timer ring -->
+      <circle cx="0" cy="0" r="22" fill="none" stroke="#d4a747" stroke-width="1.5" stroke-dasharray="80,8" opacity="0.7"/>
+      <!-- the item -->
+      <rect x="-9" y="-9" width="18" height="18" rx="3" fill="#aea798"/>
+      <circle cx="-3" cy="3" r="2" fill="#7a7363"/>
+      <circle cx="4" cy="-2" r="2" fill="#7a7363"/>
+      <!-- bob indicator -->
+      <path d="M -16 -4 Q -20 0 -16 4" stroke="#7a7363" stroke-width="1" fill="none" opacity="0.5"/>
+      <path d="M 16 -4 Q 20 0 16 4" stroke="#7a7363" stroke-width="1" fill="none" opacity="0.5"/>
+    </g>
+    <text x="70" y="100" text-anchor="middle" font-size="11" fill="#3d3528" font-weight="600">drop on ground</text>
+    <text x="70" y="113" text-anchor="middle" font-size="9" fill="#a05c3a" font-style="italic" opacity="0">.</text>
+  </g>
+
+  <!-- Two outgoing paths from drop -->
+  <!-- Pickup path (down-right) -->
+  <line x1="400" y1="125" x2="445" y2="110" stroke="#3d3528" stroke-width="1.5" marker-end="url(#dropArrow)"/>
+  <text x="420" y="100" text-anchor="middle" font-size="10" fill="#3d3528" font-style="italic">walk-over / click</text>
+
+  <!-- Expiry path (down) -->
+  <line x1="400" y1="135" x2="445" y2="155" stroke="#a05c3a" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#dropArrowDanger)"/>
+  <text x="420" y="170" text-anchor="middle" font-size="10" fill="#a05c3a" font-style="italic">60s expiry</text>
+
+  <!-- Stage 3a: Inventory (top right) -->
+  <g transform="translate(455,40)">
+    <rect width="140" height="86" rx="8" fill="#fff7e0" stroke="#d4a747" stroke-width="1.5"/>
+    <text x="70" y="20" text-anchor="middle" font-size="10" fill="#3d3528" font-weight="600">inventory</text>
+    <!-- 4 inventory slots -->
+    <g transform="translate(20,28)">
+      <rect width="22" height="22" rx="3" fill="#f5edd6" stroke="#c9bf9a" stroke-width="0.8"/>
+      <rect x="11" y="4" width="9" height="9" rx="1.5" fill="#aea798"/>
+      <text x="11" y="35" text-anchor="middle" font-size="8" fill="#3d3528">×3</text>
+    </g>
+    <g transform="translate(48,28)">
+      <rect width="22" height="22" rx="3" fill="#f5edd6" stroke="#c9bf9a" stroke-width="0.8"/>
+      <rect x="11" y="4" width="9" height="9" rx="1.5" fill="#6a7a8a"/>
+      <text x="11" y="35" text-anchor="middle" font-size="8" fill="#3d3528">×1</text>
+    </g>
+    <g transform="translate(76,28)">
+      <rect width="22" height="22" rx="3" fill="#f5edd6" stroke="#c9bf9a" stroke-width="0.8"/>
+    </g>
+    <g transform="translate(104,28)">
+      <rect width="22" height="22" rx="3" fill="#f5edd6" stroke="#c9bf9a" stroke-width="0.8"/>
+    </g>
+    <text x="70" y="74" text-anchor="middle" font-size="9" fill="#5a7a3e" font-style="italic">+1 to count, signal fires</text>
+  </g>
+
+  <!-- Stage 3b: Despawn (bottom right) -->
+  <g transform="translate(455,135)">
+    <rect width="140" height="60" rx="8" fill="#fff" stroke="#d8c4b0" stroke-width="1" stroke-dasharray="3,2" opacity="0.85"/>
+    <text x="70" y="25" text-anchor="middle" font-size="11" fill="#a05c3a" font-weight="600">drop despawns</text>
+    <text x="70" y="42" text-anchor="middle" font-size="9" fill="#7a7363" font-style="italic">no credit — anti-AFK pressure</text>
+  </g>
+
+  <!-- Forge consumer hint (far right) -->
+  <g transform="translate(620,80)">
+    <rect width="140" height="100" rx="8" fill="#fff" stroke="#c9bf9a" stroke-width="1.2"/>
+    <text x="70" y="22" text-anchor="middle" font-size="10" fill="#3d3528" font-weight="600">consumed by</text>
+    <g transform="translate(70,55)">
+      <!-- mini forge -->
+      <rect x="-18" y="-2" width="36" height="14" rx="2" fill="#5b3a1a"/>
+      <path d="M -14 -2 L -20 -20 L 20 -20 L 14 -2 Z" fill="#8a5a3a"/>
+      <ellipse cx="0" cy="4" rx="9" ry="5" fill="#e87b32"/>
+    </g>
+    <text x="70" y="84" text-anchor="middle" font-size="11" fill="#3d3528" font-weight="600">forge / future crafting</text>
+    <text x="70" y="95" text-anchor="middle" font-size="9" fill="#7a7363" font-style="italic">recipes need real items</text>
+  </g>
+
+  <!-- Connector from inventory to forge -->
+  <line x1="600" y1="83" x2="615" y2="113" stroke="#5a7a3e" stroke-width="1" stroke-dasharray="3,2" opacity="0.6"/>
+
+  <!-- Caption -->
+  <text x="400" y="220" text-anchor="middle" font-size="11" fill="#3d3528" font-weight="600">Auto-credit replaced with physical drops — required because crafting consumes real inventory items</text>
+</svg>

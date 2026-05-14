@@ -8,7 +8,7 @@ extends Node
 #
 # Sibling of run_demo_forge.* — same infra, optimized for watching.
 
-const MainScene = preload("res://scenes/Manor.tscn")
+const MainScene = preload("res://scenes/Game.tscn")
 const TILE_SIZE := 32
 const BEAT_DELAY := 0.7
 const WALK_SPEED := 180.0  # px/sec — matches Player.SPEED in gameplay

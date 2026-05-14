@@ -1,0 +1,18 @@
+[gd_scene load_steps=4 format=3 uid="uid://d1pfp6kbv48ym"]
+
+[ext_resource type="PackedScene" path="res://scenes/actors/props/WorldObject.tscn" id="1_base"]
+[ext_resource type="Script" uid="uid://bp06w81atorxs" path="res://scripts/entities/FruitTree.gd" id="2_script"]
+
+[sub_resource type="RectangleShape2D" id="fruittree_trunk"]
+size = Vector2(32, 16)
+
+[node name="FruitTree" instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+fruit_item = "apple"
+ripe_texture = null
+harvested_texture = null
+max_health = 3
+log_count = 3
+starts_ripe = true
+solid_shape = SubResource("fruittree_trunk")
+solid_offset = Vector2(0, -8)

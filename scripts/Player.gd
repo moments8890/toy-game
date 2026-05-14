@@ -31,6 +31,13 @@ var current_tool: String:
 # Multiplayer-aware: every drop carries an owner_id; SP always uses 0.
 # When MP returns, this gets set per-player at join time.
 var player_id: int = 0
+# Per-world references cached by Game.gd's bind_world() on map load.
+# _apply_to_* methods read these instead of doing get_first_node_in_group
+# on every swing. Group lookup stays as a fallback when bind_world wasn't
+# called (legacy graybox / standalone scene tests).
+var _bound_world: Node = null
+var _bound_farm: Node = null
+var _bound_mining_field: Node = null
 # World position of the active swing's target. Set when _swing_tool starts,
 # read by Main.gd's reticle so the highlight tracks the exact cell the
 # strike will hit (whether faced or clicked). Only meaningful while
@@ -217,11 +224,13 @@ func _apply_tool_to_target(target_world_pos: Variant) -> void:
 		_apply_to_farm_tile(pos)
 
 
-# Producers (MiningTile, FarmTile) own their drop spawning; energy spend
+# Producers (ManorMining, ManorFarm) own their drop spawning; energy spend
 # and the "did the swing land" event live in ToolAction. Player just
 # resolves the target and hands it to the mediator.
 func _apply_to_mining_tile(world_pos: Vector2) -> void:
-	var field := get_tree().get_first_node_in_group("mining_field")
+	var field: Node = _bound_mining_field
+	if field == null or not is_instance_valid(field):
+		field = get_tree().get_first_node_in_group("mining_field")
 	if field == null: return
 	var tile = field.tile_at(world_pos)
 	if tile == null: return
@@ -229,8 +238,27 @@ func _apply_to_mining_tile(world_pos: Vector2) -> void:
 
 
 func _apply_to_farm_tile(world_pos: Vector2) -> void:
-	var farm := get_tree().get_first_node_in_group("farm")
+	var farm: Node = _bound_farm
+	if farm == null or not is_instance_valid(farm):
+		farm = get_tree().get_first_node_in_group("farm")
 	if farm == null: return
 	var tile = farm.tile_at(world_pos)
 	if tile == null: return
 	ToolAction.try_use(self, current_tool, tile)
+
+
+# Called by Game.gd after a world is loaded. Caches the active world's
+# Farm + Mining handles so _apply_to_* don't re-resolve them on every
+# swing. Idempotent — re-bind safely replaces the previous world's refs.
+func bind_world(w: Node) -> void:
+	_bound_world = w
+	_bound_farm = w.get_node_or_null("Systems/Farm")
+	_bound_mining_field = w.get_node_or_null("Systems/Mining")
+
+
+# Drops cached refs ahead of world teardown so dangling pointers don't
+# survive across queue_free.
+func unbind_world() -> void:
+	_bound_world = null
+	_bound_farm = null
+	_bound_mining_field = null

@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sprite Cutter — lmzy-godot</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #1a1a2e; color: #eee; font: 13px sans-serif; height: 100vh; display: flex; flex-direction: column; }
+
+  .toolbar {
+    background: #222; border-bottom: 2px solid #444;
+    padding: 8px 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .toolbar input, .toolbar button, .toolbar select {
+    padding: 5px 8px; border: 1px solid #555; border-radius: 4px;
+    background: #333; color: #eee; font-size: 12px;
+  }
+  .toolbar button { cursor: pointer; }
+  .toolbar button:hover { background: #444; }
+  .toolbar button.primary { background: #2e7d32; border-color: #4caf50; }
+  .toolbar button.primary:hover { background: #388e3c; }
+  .toolbar .sep { width: 1px; height: 24px; background: #444; }
+  .toolbar label { font-size: 11px; color: #aaa; }
+
+  .main { flex: 1; display: flex; min-height: 0; }
+  .canvas-wrap {
+    flex: 1; overflow: auto; position: relative;
+    background: repeating-conic-gradient(#1a1a1a 0% 25%, #222 0% 50%) 50% / 16px 16px;
+  }
+  #sheet { image-rendering: pixelated; display: block; cursor: crosshair; }
+  .selection {
+    position: absolute; border: 2px solid #ff9800;
+    background: rgba(255, 152, 0, 0.18); pointer-events: none; z-index: 5;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  }
+  .selection .sel-label {
+    position: absolute; top: -22px; left: 0;
+    background: #ff9800; color: #000; padding: 2px 6px;
+    border-radius: 3px; font: bold 11px monospace; white-space: nowrap;
+  }
+
+  .side {
+    width: 280px; background: #222; border-left: 2px solid #444;
+    padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+  }
+  .side h3 { font-size: 12px; color: #8bc34a; text-transform: uppercase; letter-spacing: 0.5px; }
+  .side label { font-size: 11px; color: #aaa; }
+  .side input[type=text] {
+    width: 100%; padding: 6px 8px; background: #333; color: #eee;
+    border: 1px solid #555; border-radius: 4px;
+  }
+  .side button {
+    padding: 6px 10px; border: 1px solid #555; border-radius: 4px;
+    background: #333; color: #eee; cursor: pointer; font-size: 12px;
+  }
+  .side button.primary { background: #2e7d32; border-color: #4caf50; }
+  .side button.primary:disabled { background: #444; border-color: #555; cursor: not-allowed; opacity: 0.5; }
+
+  .preview-box {
+    background: repeating-conic-gradient(#1a1a1a 0% 25%, #2a2a2a 0% 50%) 50% / 8px 8px;
+    border: 1px solid #555; border-radius: 4px;
+    min-height: 80px; max-height: 200px; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .preview-box canvas { image-rendering: pixelated; max-width: 100%; max-height: 200px; }
+  .preview-box .empty { color: #555; font-size: 11px; }
+
+  .info-grid { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 11px; }
+  .info-grid .k { color: #888; }
+  .info-grid .v { color: #8bc34a; font-family: monospace; }
+
+  .picks { display: flex; flex-wrap: wrap; gap: 4px; }
+  .pick {
+    background: #333; border: 1px solid #555; border-radius: 4px;
+    padding: 4px; text-align: center; position: relative; min-width: 70px;
+  }
+  .pick canvas { image-rendering: pixelated; display: block; margin: 0 auto 2px; max-width: 60px; max-height: 60px; }
+  .pick .name { font-size: 9px; color: #8bc34a; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pick .dims { font-size: 8px; color: #666; }
+  .pick .x {
+    position: absolute; top: -4px; right: -4px;
+    background: #d32f2f; color: #fff; border: none; border-radius: 50%;
+    width: 14px; height: 14px; font-size: 9px; cursor: pointer; line-height: 14px;
+  }
+
+  .drop-overlay {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7);
+    display: none; align-items: center; justify-content: center;
+    z-index: 1000; pointer-events: none;
+    border: 4px dashed #4caf50; color: #4caf50; font-size: 20px;
+  }
+  body.dragover .drop-overlay { display: flex; }
+
+  .status { padding: 4px 12px; background: #111; border-top: 1px solid #333; font-size: 11px; color: #888; font-family: monospace; }
+  .status .hl { color: #8bc34a; }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <label>Image:</label>
+  <input type="file" id="file" accept="image/png,image/*">
+  <div class="sep"></div>
+  <label>Grid:</label>
+  <input type="number" id="tile" value="32" min="1" max="256" style="width:60px;text-align:center;">
+  <label>px</label>
+  <button id="grid-btn">Grid: on</button>
+  <div class="sep"></div>
+  <label>Zoom:</label>
+  <button onclick="setZoom(zoom-1)">−</button>
+  <span id="zoom-lbl" style="color:#8bc34a;min-width:32px;text-align:center;">1×</span>
+  <button onclick="setZoom(zoom+1)">+</button>
+  <button onclick="setZoom(1)">1×</button>
+  <div class="sep"></div>
+  <label><input type="checkbox" id="snap" checked> Snap to grid</label>
+</div>
+
+<div class="main">
+  <div class="canvas-wrap" id="canvas-wrap">
+    <canvas id="sheet"></canvas>
+    <div id="selection" class="selection" style="display:none">
+      <div class="sel-label" id="sel-label">0×0</div>
+    </div>
+  </div>
+
+  <div class="side">
+    <div>
+      <h3>Current selection</h3>
+      <div class="preview-box" id="preview-box"><span class="empty">drag a region on the sheet</span></div>
+    </div>
+
+    <div class="info-grid">
+      <span class="k">Tile coord</span><span class="v" id="info-tile">—</span>
+      <span class="k">Pixel rect</span><span class="v" id="info-px">—</span>
+      <span class="k">Size</span><span class="v" id="info-size">—</span>
+    </div>
+
+    <div>
+      <label>Filename</label>
+      <input type="text" id="filename" placeholder="my_sprite.png">
+    </div>
+
+    <div style="display:flex;gap:6px;">
+      <button class="primary" id="save-btn" disabled>Save PNG</button>
+      <button id="pick-btn" disabled>Add to picks</button>
+    </div>
+
+    <div>
+      <h3>Picks <span id="pick-count" style="color:#888;font-weight:normal;">(0)</span></h3>
+      <div class="picks" id="picks-list"></div>
+      <div style="margin-top:6px;display:flex;gap:6px;">
+        <button id="save-all-btn" disabled>Save all</button>
+        <button id="clear-picks-btn" disabled>Clear</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="status">
+  <span class="hl">drop PNG anywhere</span> · <span class="hl">drag</span> to select region ·
+  <span class="hl">⌘/Ctrl+Enter</span> save · <span class="hl">A</span> add to picks ·
+  <span class="hl">scroll</span> to pan, hold <span class="hl">Alt+scroll</span> to zoom
+</div>
+
+<div class="drop-overlay">Drop PNG to load</div>
+
+<script>
+const canvas = document.getElementById('sheet');
+const ctx = canvas.getContext('2d');
+const selDiv = document.getElementById('selection');
+const selLabel = document.getElementById('sel-label');
+const wrap = document.getElementById('canvas-wrap');
+
+let image = null;
+let imageName = '';
+let zoom = 2;
+let tile = 32;
+let snap = true;
+let gridOn = true;
+let selection = null;  // {x,y,w,h} in image pixels
+let dragStart = null;
+let picks = [];
+
+function setZoom(z) {
+  zoom = Math.max(1, Math.min(16, z));
+  document.getElementById('zoom-lbl').textContent = zoom + '×';
+  redraw();
+}
+
+function redraw() {
+  if (!image) { canvas.width = canvas.height = 0; return; }
+  canvas.width = image.width * zoom;
+  canvas.height = image.height * zoom;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+  if (gridOn) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.lineWidth = 1;
+    const step = tile * zoom;
+    for (let x = 0; x <= canvas.width; x += step) {
+      ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, canvas.height); ctx.stroke();
+    }
+    for (let y = 0; y <= canvas.height; y += step) {
+      ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(canvas.width, y + 0.5); ctx.stroke();
+    }
+  }
+  updateSelectionDiv();
+}
+
+function updateSelectionDiv() {
+  if (!selection || !image) { selDiv.style.display = 'none'; return; }
+  selDiv.style.display = 'block';
+  selDiv.style.left = (selection.x * zoom) + 'px';
+  selDiv.style.top  = (selection.y * zoom) + 'px';
+  selDiv.style.width  = (selection.w * zoom) + 'px';
+  selDiv.style.height = (selection.h * zoom) + 'px';
+  selLabel.textContent =
+    `${selection.w/tile|0}×${selection.h/tile|0} tiles  (${selection.w}×${selection.h}px)`;
+}
+
+function loadImage(file) {
+  imageName = file.name.replace(/\.[^.]+$/, '');
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    image = img;
+    selection = null;
+    updateInfo();
+    redraw();
+    document.getElementById('filename').placeholder = imageName + '_crop.png';
+  };
+  img.src = url;
+}
+
+function snapTo(v, step) { return Math.round(v / step) * step; }
+
+function imgCoords(ev) {
+  const rect = canvas.getBoundingClientRect();
+  let x = (ev.clientX - rect.left) / zoom;
+  let y = (ev.clientY - rect.top) / zoom;
+  return { x, y };
+}
+
+canvas.addEventListener('mousedown', e => {
+  if (!image || e.button !== 0) return;
+  const p = imgCoords(e);
+  dragStart = p;
+  selection = { x: p.x, y: p.y, w: 0, h: 0 };
+});
+
+window.addEventListener('mousemove', e => {
+  if (!dragStart || !image) return;
+  const p = imgCoords(e);
+  let x0 = Math.min(dragStart.x, p.x), y0 = Math.min(dragStart.y, p.y);
+  let x1 = Math.max(dragStart.x, p.x), y1 = Math.max(dragStart.y, p.y);
+  if (snap) {
+    x0 = snapTo(x0, tile); y0 = snapTo(y0, tile);
+    x1 = snapTo(x1, tile); y1 = snapTo(y1, tile);
+    if (x1 === x0) x1 = x0 + tile;
+    if (y1 === y0) y1 = y0 + tile;
+  }
+  x0 = Math.max(0, x0); y0 = Math.max(0, y0);
+  x1 = Math.min(image.width, x1); y1 = Math.min(image.height, y1);
+  selection = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  updateSelectionDiv();
+  updateInfo();
+});
+
+window.addEventListener('mouseup', () => {
+  if (dragStart) { dragStart = null; updateInfo(); }
+});
+
+function updateInfo() {
+  const hasSel = selection && selection.w > 0 && selection.h > 0;
+  document.getElementById('info-tile').textContent = hasSel
+    ? `(${selection.x/tile|0},${selection.y/tile|0}) → (${(selection.x+selection.w)/tile|0},${(selection.y+selection.h)/tile|0})`
+    : '—';
+  document.getElementById('info-px').textContent = hasSel
+    ? `(${selection.x},${selection.y}) ${selection.w}×${selection.h}` : '—';
+  document.getElementById('info-size').textContent = hasSel
+    ? `${selection.w/tile|0}×${selection.h/tile|0} tiles` : '—';
+  document.getElementById('save-btn').disabled = !hasSel;
+  document.getElementById('pick-btn').disabled = !hasSel;
+  renderPreview();
+}
+
+function renderPreview() {
+  const box = document.getElementById('preview-box');
+  box.innerHTML = '';
+  if (!selection || selection.w === 0 || !image) {
+    const span = document.createElement('span');
+    span.className = 'empty';
+    span.textContent = 'drag a region on the sheet';
+    box.appendChild(span);
+    return;
+  }
+  const c = document.createElement('canvas');
+  c.width = selection.w; c.height = selection.h;
+  c.getContext('2d').drawImage(image, selection.x, selection.y, selection.w, selection.h, 0, 0, selection.w, selection.h);
+  box.appendChild(c);
+}
+
+function cropCanvas(sel) {
+  const c = document.createElement('canvas');
+  c.width = sel.w; c.height = sel.h;
+  c.getContext('2d').drawImage(image, sel.x, sel.y, sel.w, sel.h, 0, 0, sel.w, sel.h);
+  return c;
+}
+
+function downloadCanvas(c, name) {
+  c.toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name.endsWith('.png') ? name : (name + '.png');
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }, 'image/png');
+}
+
+function getFilename() {
+  const v = document.getElementById('filename').value.trim();
+  return v || document.getElementById('filename').placeholder || 'crop.png';
+}
+
+document.getElementById('save-btn').onclick = () => {
+  if (!selection) return;
+  downloadCanvas(cropCanvas(selection), getFilename());
+};
+
+document.getElementById('pick-btn').onclick = () => {
+  if (!selection) return;
+  const c = cropCanvas(selection);
+  picks.push({ canvas: c, name: getFilename(), w: selection.w, h: selection.h });
+  renderPicks();
+};
+
+function renderPicks() {
+  const list = document.getElementById('picks-list');
+  list.innerHTML = '';
+  document.getElementById('pick-count').textContent = `(${picks.length})`;
+  document.getElementById('save-all-btn').disabled = picks.length === 0;
+  document.getElementById('clear-picks-btn').disabled = picks.length === 0;
+  picks.forEach((p, i) => {
+    const el = document.createElement('div');
+    el.className = 'pick';
+    const thumb = p.canvas.cloneNode();
+    thumb.getContext('2d').drawImage(p.canvas, 0, 0);
+    el.appendChild(thumb);
+    const name = document.createElement('div'); name.className = 'name'; name.textContent = p.name; el.appendChild(name);
+    const dims = document.createElement('div'); dims.className = 'dims'; dims.textContent = `${p.w}×${p.h}`; el.appendChild(dims);
+    const x = document.createElement('button'); x.className = 'x'; x.textContent = '×';
+    x.onclick = () => { picks.splice(i, 1); renderPicks(); };
+    el.appendChild(x);
+    list.appendChild(el);
+  });
+}
+
+document.getElementById('save-all-btn').onclick = async () => {
+  for (const p of picks) {
+    downloadCanvas(p.canvas, p.name);
+    await new Promise(r => setTimeout(r, 150));  // browser throttles rapid downloads
+  }
+};
+document.getElementById('clear-picks-btn').onclick = () => { picks = []; renderPicks(); };
+
+// ── inputs
+document.getElementById('file').onchange = e => {
+  if (e.target.files[0]) loadImage(e.target.files[0]);
+};
+document.getElementById('tile').onchange = e => { tile = Math.max(1, +e.target.value); redraw(); updateInfo(); };
+document.getElementById('snap').onchange = e => { snap = e.target.checked; };
+document.getElementById('grid-btn').onclick = () => {
+  gridOn = !gridOn;
+  document.getElementById('grid-btn').textContent = `Grid: ${gridOn ? 'on' : 'off'}`;
+  redraw();
+};
+
+// ── drag & drop
+document.body.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('dragover'); });
+document.body.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dragover'); });
+document.body.addEventListener('drop', e => {
+  e.preventDefault(); document.body.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) loadImage(e.dataTransfer.files[0]);
+});
+
+// ── shortcuts
+window.addEventListener('keydown', e => {
+  if (e.target.matches('input, select, textarea')) return;
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    e.preventDefault(); document.getElementById('save-btn').click();
+  } else if (e.key === 'a' || e.key === 'A') {
+    document.getElementById('pick-btn').click();
+  } else if (e.key === 'g') {
+    document.getElementById('grid-btn').click();
+  }
+});
+
+// ── alt-scroll zoom
+wrap.addEventListener('wheel', e => {
+  if (e.altKey) {
+    e.preventDefault();
+    setZoom(zoom + (e.deltaY < 0 ? 1 : -1));
+  }
+}, { passive: false });
+
+setZoom(2);
+</script>
+</body>
+</html>

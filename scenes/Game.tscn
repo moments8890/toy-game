@@ -1,0 +1,18 @@
+[gd_scene load_steps=4 format=3 uid="uid://cmxr72sblu0jq"]
+
+[ext_resource type="Script" uid="uid://wq2x3fyn43gi" path="res://scripts/Game.gd" id="1_game"]
+[ext_resource type="PackedScene" uid="uid://bhfioahwvy0uc" path="res://scenes/actors/Player.tscn" id="2_player"]
+[ext_resource type="PackedScene" uid="uid://da8yyj6u2ktgp" path="res://scenes/ui/HUD.tscn" id="3_hud"]
+
+[node name="Game" type="Node"]
+script = ExtResource("1_game")
+
+[node name="WorldHost" type="Node" parent="."]
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+position = Vector2(384, 224)
+
+[node name="Camera" type="Camera2D" parent="Player"]
+zoom = Vector2(2, 2)
+
+[node name="HUD" parent="." instance=ExtResource("3_hud")]

@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 260" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif">
+  <defs>
+    <marker id="mineArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#3d3528"/>
+    </marker>
+  </defs>
+
+  <rect width="800" height="260" fill="#f5edd6"/>
+
+  <!-- 5x4 mining tile patch (left side) -->
+  <g transform="translate(60,40)">
+    <!-- row 0 -->
+    <rect x="0"   y="0"   width="42" height="42" rx="3" fill="#b8b1a3"/>
+    <rect x="46"  y="0"   width="42" height="42" rx="3" fill="#aea798"/>
+    <rect x="92"  y="0"   width="42" height="42" rx="3" fill="#b8b1a3"/>
+    <rect x="138" y="0"   width="42" height="42" rx="3" fill="#aea798"/>
+    <rect x="184" y="0"   width="42" height="42" rx="3" fill="#b8b1a3"/>
+    <!-- row 1 -->
+    <rect x="0"   y="46"  width="42" height="42" rx="3" fill="#aea798"/>
+    <rect x="46"  y="46"  width="42" height="42" rx="3" fill="#b8b1a3"/>
+    <rect x="92"  y="46"  width="42" height="42" rx="3" fill="#a89e88"/>
+    <rect x="138" y="46"  width="42" height="42" rx="3" fill="#b8b1a3"/>
+    <rect x="184" y="46"  width="42" height="42" rx="3" fill="#aea798"/>
+    <!-- row 2 -->
+    <rect x="0"   y="92"  width="42" height="42" rx="3" fill="#b8b1a3"/>
+    <rect x="46"  y="92"  width="42" height="42" rx="3" fill="#aea798"/>
+    <rect x="92"  y="92"  width="42" height="42" rx="3" fill="#b8b1a3"/>
+    <rect x="138" y="92"  width="42" height="42" rx="3" fill="#aea798"/>
+    <rect x="184" y="92"  width="42" height="42" rx="3" fill="#b8b1a3"/>
+    <!-- row 3 -->
+    <rect x="0"   y="138" width="42" height="42" rx="3" fill="#aea798"/>
+    <rect x="46"  y="138" width="42" height="42" rx="3" fill="#b8b1a3"/>
+    <rect x="92"  y="138" width="42" height="42" rx="3" fill="#aea798"/>
+    <rect x="138" y="138" width="42" height="42" rx="3" fill="#b8b1a3"/>
+    <rect x="184" y="138" width="42" height="42" rx="3" fill="#aea798"/>
+
+    <!-- Speckle texture on tiles (a few darker dots) -->
+    <g fill="#7a7363" opacity="0.5">
+      <circle cx="15" cy="20" r="1.2"/>
+      <circle cx="68" cy="32" r="1.2"/>
+      <circle cx="115" cy="60" r="1.2"/>
+      <circle cx="160" cy="105" r="1.2"/>
+      <circle cx="200" cy="22" r="1.2"/>
+      <circle cx="30" cy="155" r="1.2"/>
+      <circle cx="200" cy="160" r="1.2"/>
+    </g>
+
+    <!-- Player figure at center tile (col 2, row 1) — top-down -->
+    <g transform="translate(113,67)">
+      <!-- shadow -->
+      <ellipse cx="0" cy="2" rx="9" ry="3" fill="#000" opacity="0.18"/>
+      <!-- body -->
+      <circle cx="0" cy="-1" r="7" fill="#a05c3a"/>
+      <!-- head -->
+      <circle cx="0" cy="-3" r="3.5" fill="#e8c8a4"/>
+      <!-- pickaxe arc — small swing line -->
+      <path d="M 6 -4 Q 14 -10 18 -2" stroke="#5b3a1a" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      <line x1="14" y1="-7" x2="20" y2="-3" stroke="#888" stroke-width="2" stroke-linecap="round"/>
+    </g>
+
+    <!-- Dust particles around player (impact) -->
+    <g fill="#a89e88" opacity="0.8">
+      <circle cx="135" cy="60" r="1.4"/>
+      <circle cx="138" cy="64" r="1.0"/>
+      <circle cx="142" cy="58" r="1.2"/>
+      <circle cx="146" cy="62" r="1.0"/>
+    </g>
+
+    <!-- Patch label -->
+    <text x="113" y="-12" text-anchor="middle" font-size="11" fill="#3d3528" font-weight="600">Mining patch (5×4 tiles, east of farm)</text>
+  </g>
+
+  <!-- Arrow from patch to drop table -->
+  <line x1="320" y1="125" x2="395" y2="125" stroke="#3d3528" stroke-width="1.5" fill="none" marker-end="url(#mineArrow)"/>
+  <text x="357" y="118" text-anchor="middle" font-size="11" fill="#3d3528" font-style="italic">each swing</text>
+
+  <!-- Drop table on right -->
+  <g transform="translate(420,55)">
+    <rect width="320" height="160" rx="8" fill="#fff" stroke="#c9bf9a" stroke-width="1" opacity="0.7"/>
+    <text x="160" y="22" text-anchor="middle" font-size="12" fill="#3d3528" font-weight="600">Drop table — exactly +1 per swing</text>
+
+    <!-- Rock row -->
+    <g transform="translate(20,40)">
+      <rect width="36" height="36" rx="4" fill="#aea798"/>
+      <circle cx="14" cy="22" r="3" fill="#7a7363"/>
+      <circle cx="22" cy="14" r="2.5" fill="#7a7363"/>
+      <text x="56" y="16" font-size="12" fill="#3d3528" font-weight="600">rock</text>
+      <text x="56" y="30" font-size="10" fill="#7a7363" font-style="italic">construction filler</text>
+      <text x="290" y="22" text-anchor="end" font-size="14" fill="#3d3528" font-weight="700">70%</text>
+    </g>
+
+    <!-- Iron row -->
+    <g transform="translate(20,82)">
+      <rect width="36" height="36" rx="4" fill="#6a7a8a"/>
+      <circle cx="14" cy="22" r="3" fill="#3d4855"/>
+      <circle cx="22" cy="14" r="2.5" fill="#3d4855"/>
+      <text x="56" y="16" font-size="12" fill="#3d3528" font-weight="600">iron ore</text>
+      <text x="56" y="30" font-size="10" fill="#7a7363" font-style="italic">forge input</text>
+      <text x="290" y="22" text-anchor="end" font-size="14" fill="#3d3528" font-weight="700">20%</text>
+    </g>
+
+    <!-- Copper row -->
+    <g transform="translate(20,124)">
+      <rect width="36" height="36" rx="4" fill="#c2784f"/>
+      <circle cx="14" cy="22" r="3" fill="#8a4a25"/>
+      <circle cx="22" cy="14" r="2.5" fill="#8a4a25"/>
+      <text x="56" y="16" font-size="12" fill="#3d3528" font-weight="600">copper ore</text>
+      <text x="56" y="30" font-size="10" fill="#7a7363" font-style="italic">future tier</text>
+      <text x="290" y="22" text-anchor="end" font-size="14" fill="#3d3528" font-weight="700">10%</text>
+    </g>
+  </g>
+
+  <!-- Caption -->
+  <text x="400" y="240" text-anchor="middle" font-size="12" fill="#3d3528" font-weight="600">No depletion, no decay, no breaks — the chill grind loop</text>
+</svg>

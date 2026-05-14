@@ -21,6 +21,13 @@ builds/
 # Superpowers brainstorming sessions
 .superpowers/
 
+# Agent-local state
+.claude/
+.context/
+
+# Developer backup snapshots
+*.bak*
+
 # VitePress wiki
 node_modules/
 .vitepress/dist/

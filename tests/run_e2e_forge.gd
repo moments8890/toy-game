@@ -14,7 +14,7 @@ extends Node
 # Run via ./run-e2e.sh. Exits 0 on pass, 1 on fail. Single test for now —
 # add more scenarios when the cost-per-integration-bug starts to climb.
 
-const MainScene = preload("res://scenes/Manor.tscn")
+const MainScene = preload("res://scenes/Game.tscn")
 
 var failures: Array[String] = []
 

@@ -9,7 +9,7 @@ extends Node
 # Sibling of run_e2e_forge.* — same test infra, but optimized for
 # watching, not asserting.
 
-const MainScene = preload("res://scenes/Manor.tscn")
+const MainScene = preload("res://scenes/Game.tscn")
 
 const BEAT_DELAY := 1.8  # seconds between visible steps
 

@@ -1,56 +1,51 @@
 extends Node2D
-# Manor mining — tile-based replacement for MiningField.gd + MiningTile.gd.
+# Manor mining — tile-based mining system.
 #
-# A vein is defined by which cells are painted on the `MiningTiles`
-# TileMapLayer — every painted cell is mineable. Mining is stateless in
-# v1: a swung tile just yields a drop and stays mineable forever
-# (depletion + respawn land in the next mining pass, MINING_DESIGN §3).
+# Mineability is derived from the TerrainOverlay layer via TerrainQuery:
+# any cell where TerrainQuery.is_mine() is true (terrain set 0 + terrain 5,
+# "mine") is a vein cell. Same overlay layer ManorFarm reads for dirt
+# (terrain 6) — both systems share the layer and disambiguate by terrain id,
+# but neither reads the TileMapLayer directly. Mining is stateless in v1:
+# a swung tile yields a drop and stays mineable forever (depletion +
+# respawn land in the next mining pass, MINING_DESIGN §3).
 #
-# tile_at(world_pos) returns a MiningCell handle (or null) so existing
-# call sites in Player/Main keep working with minimal change. Joins the
+# tile_at(world_pos) returns a MiningCell handle (or null). Joins the
 # "mining_field" group so Player._apply_to_mining_tile finds us via
-# get_first_node_in_group — same contract the legacy MiningField used.
+# get_first_node_in_group.
 
 const TILE_SIZE := 32
 
-# Default vein when the MiningTiles layer is empty at boot — a graybox
-# bootstrap so a fresh scene is playable before anyone paints. Once the
-# user paints anything on the layer the seed is skipped.
-const DEFAULT_REGION_CELLS := Vector2i(5, 4)
-const DEFAULT_REGION_ORIGIN := Vector2i(35, 10)
-const DEFAULT_ATLAS_SOURCE := 3
-const DEFAULT_ATLAS_COORDS := Vector2i.ZERO
-
-# Mixed-vein drop table (MINING_DESIGN.md §2 design picks). Mirrors
-# MiningField.DROP_TABLE — when veins specialize, this becomes per-cell
-# (or per sub-region) data driven off the painted atlas source.
+# Mixed-vein drop table (MINING_DESIGN.md §2 design picks). When veins
+# specialize, this becomes per-cell (or per sub-region) data driven off
+# the painted atlas source.
 const DROP_TABLE := {
 	"rock": 0.7,
 	"iron_ore": 0.2,
 	"copper_ore": 0.1,
 }
 
-@export var mining_tiles_path: NodePath = ^"../MiningTiles"
-@export var auto_seed_default_vein: bool = true
+@export var terrain_query_path: NodePath = ^"../TerrainQuery"
+@export var drop_spawner_path: NodePath = ^"../DropSpawner"
 
 # RNG for drop rolls. Seedable for deterministic tests; randomized in
 # _ready so normal play feels different each session.
 var rng := RandomNumberGenerator.new()
-var _mining_tiles: TileMapLayer
+var _query: TerrainQuery
+var _spawner: Node
 
 
-# Lightweight handle returned by tile_at(). Mirrors the MiningTile API
-# (can_use_tool / use_tool / global_position) so Player/Main don't
-# need to know they're talking to a manager.
+# Lightweight handle returned by tile_at(). Exposes can_use_tool /
+# use_tool / global_position so callers (ToolAction → target) can treat
+# each cell as an object without knowing about ManorMining's internals.
 class MiningCell extends RefCounted:
 	var _field
 	var cell: Vector2i
 	func _init(field, c: Vector2i) -> void:
 		_field = field
 		cell = c
-	# Top-left of the cell in world space — matches old MiningTile.
-	# Main.gd's reticle and Player drop spawn both add half-tile to
-	# reach the cell center, so keep this top-left.
+	# Top-left of the cell in world space. WorldRoot's reticle and
+	# DropSpawner.spawn both add half-tile to reach the cell center, so
+	# keep this top-left.
 	var global_position: Vector2:
 		get: return _field.global_position + Vector2(cell * TILE_SIZE)
 	func can_use_tool(tool_id: String) -> bool:
@@ -62,12 +57,12 @@ class MiningCell extends RefCounted:
 func _ready() -> void:
 	add_to_group("mining_field")
 	rng.randomize()
-	_mining_tiles = get_node(mining_tiles_path) as TileMapLayer
-	if _mining_tiles == null:
-		push_error("ManorMining: MiningTiles layer not found at %s" % mining_tiles_path)
-		return
-	if auto_seed_default_vein and _mining_tiles.get_used_cells().is_empty():
-		_seed_default_vein()
+	_query = get_node(terrain_query_path) as TerrainQuery
+	if _query == null:
+		push_error("ManorMining: TerrainQuery not found at %s" % terrain_query_path)
+	_spawner = get_node_or_null(drop_spawner_path)
+	if _spawner == null:
+		push_error("ManorMining: DropSpawner not found at %s" % drop_spawner_path)
 
 
 # ---- Public per-cell API (called via MiningCell handle) ----
@@ -91,12 +86,13 @@ func use_tool(cell: Vector2i, tool_id: String, owner_id: int = 0) -> bool:
 		return false
 	var item_id: String = roll_drop()
 	var drop_pos: Vector2 = global_position + Vector2(cell * TILE_SIZE) + Vector2(TILE_SIZE * 0.5, TILE_SIZE * 0.5)
-	DropSystem.spawn(item_id, drop_pos, owner_id)
+	if _spawner != null:
+		_spawner.spawn(item_id, drop_pos, owner_id)
 	return true
 
 
-# Sample the drop table once. Identical shape to MiningField.roll_drop —
-# weighted bucket walk with the last key catching any rounding drift.
+# Sample the drop table once. Weighted bucket walk with the last key
+# catching any rounding drift.
 func roll_drop() -> String:
 	var roll = rng.randf()
 	var cumulative := 0.0
@@ -112,15 +108,4 @@ func roll_drop() -> String:
 # ---- Internals ----
 
 func _is_mineable(cell: Vector2i) -> bool:
-	return _mining_tiles != null and _mining_tiles.get_cell_source_id(cell) != -1
-
-
-func _seed_default_vein() -> void:
-	var origin := DEFAULT_REGION_ORIGIN
-	for y in DEFAULT_REGION_CELLS.y:
-		for x in DEFAULT_REGION_CELLS.x:
-			_mining_tiles.set_cell(
-				origin + Vector2i(x, y),
-				DEFAULT_ATLAS_SOURCE,
-				DEFAULT_ATLAS_COORDS,
-			)
+	return _query != null and _query.is_mine(cell)

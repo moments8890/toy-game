@@ -1,10 +1,10 @@
 extends Node2D
-# Manor farming — tile-based replacement for Farm.gd + FarmTile.gd.
+# Manor farming — tile-based farm system.
 #
-# Layer responsibilities:
-#   FarmTiles      — hand-painted dirt cells. Read-only at runtime; the
-#                    presence of a `dirt` tile here gates whether a cell
-#                    is shovelable. The dirt is NEVER overwritten.
+# Layer responsibilities (all accessed via TerrainQuery):
+#   TerrainOverlay — hand-painted dirt cells (terrain set 0, terrain 6).
+#                    Read-only at runtime; presence of a dirt tile gates
+#                    whether a cell is shovelable. Never overwritten.
 #   TilledOverlay  — runtime-painted with `farm_dirt` or `farm_dirt_wet`
 #                    above the dirt. Empty cells show the dirt below.
 #   Decorations    — seed / sprout / growth / ready sprites (sources 5..9)
@@ -17,7 +17,7 @@ extends Node2D
 const TILE_SIZE := 32
 
 # Decoration atlas source ids (set up in craftland_tileset.tres). HOLE
-# state has no decoration anymore — the FarmTiles repaint conveys it.
+# state has no decoration anymore — the TilledOverlay repaint conveys it.
 const SRC_SEED := 5
 const SRC_GROWING_1 := 6
 const SRC_GROWING_2 := 7
@@ -25,7 +25,7 @@ const SRC_GROWING_3 := 8
 const SRC_READY := 9
 const ATLAS_ZERO := Vector2i.ZERO
 
-# FarmTiles terrain ids. Both live in terrain set 1 on source 3.
+# TilledOverlay terrain ids. Both live in terrain set 1 on source 3.
 const FARM_TERRAIN_SET := 1
 const FARM_TERRAIN_DRY := 0  # "farm_dirt"
 const FARM_TERRAIN_WET := 1  # "farm_dirt_wet"
@@ -39,11 +39,10 @@ const OVERLAY_SOURCE_ID := 3
 
 enum State { EMPTY, HOLE, SEEDED, WATERED, GROWING, READY }
 
-@export var farm_tiles_path: NodePath = ^"../FarmTiles"
-@export var tilled_overlay_path: NodePath = ^"../TilledOverlay"
+@export var terrain_query_path: NodePath = ^"../TerrainQuery"
 @export var decorations_path: NodePath = ^"../Decorations"
 
-var _farm_tiles: TileMapLayer
+var _query: TerrainQuery
 var _tilled_overlay: TileMapLayer
 var _decorations: TileMapLayer
 var _cells: Dictionary = {}  # Vector2i → FarmCellData
@@ -54,13 +53,14 @@ class FarmCellData extends RefCounted:
 	var wetness_timer: float = 0.0
 	var watered_timer: float = 0.0
 	var growth_progress: float = 0.0
-	# Tracks the wet/dry edge so _process knows when to repaint FarmTiles
+	# Tracks the wet/dry edge so _process knows when to repaint TilledOverlay
 	# back to farm_dirt as wetness_timer drains to zero.
 	var was_wet: bool = false
 
 
-# Lightweight handle returned by tile_at(). Mirrors the FarmTile API so
-# Player/Main/Weather don't need to know they're talking to a manager.
+# Lightweight handle returned by tile_at(). Hides the manager-style backing
+# store behind a per-cell API so callers can treat each cell like its own
+# object without knowing it's stored in the parent's _cells dictionary.
 class FarmCell extends RefCounted:
 	var _farm
 	var cell: Vector2i
@@ -69,8 +69,8 @@ class FarmCell extends RefCounted:
 		cell = c
 	var state: int:
 		get: return _farm._get_state(cell)
-	# Mirrors FarmTile's global_position so reticle/snap code works unchanged.
-	# Returns the top-left corner of the cell in world space.
+	# Returns the top-left corner of the cell in world space — the reticle
+	# and the drop-spawn code both add half-tile to reach the cell center.
 	var global_position: Vector2:
 		get: return _farm.global_position + Vector2(cell * TILE_SIZE)
 	func can_use_tool(tool_id: String) -> bool:
@@ -85,13 +85,16 @@ class FarmCell extends RefCounted:
 
 func _ready() -> void:
 	add_to_group("farm")
-	_farm_tiles = get_node(farm_tiles_path) as TileMapLayer
-	_tilled_overlay = get_node_or_null(tilled_overlay_path) as TileMapLayer
+	_query = get_node(terrain_query_path) as TerrainQuery
 	_decorations = get_node(decorations_path) as TileMapLayer
-	if _farm_tiles == null:
-		push_error("ManorFarm: FarmTiles layer not found at %s" % farm_tiles_path)
+	if _query == null:
+		push_error("ManorFarm: TerrainQuery not found at %s" % terrain_query_path)
+		return
+	# TerrainQuery._ready ran first (children are readied in tree order, and
+	# TerrainQuery sits above Farm in Manor.tscn) so its layer refs are bound.
+	_tilled_overlay = _query.tilled_overlay()
 	if _tilled_overlay == null:
-		push_error("ManorFarm: TilledOverlay layer not found at %s" % tilled_overlay_path)
+		push_error("ManorFarm: TilledOverlay unavailable via TerrainQuery")
 	if _decorations == null:
 		push_error("ManorFarm: Decorations layer not found at %s" % decorations_path)
 
@@ -121,7 +124,7 @@ func _process(delta: float) -> void:
 		var now_wet := d.wetness_timer > 0.0
 		d.was_wet = now_wet
 		# Re-render when state changes, growth advances, OR wet/dry flips
-		# (so FarmTiles repaints back to farm_dirt as wetness drains).
+		# (so TilledOverlay repaints back to farm_dirt as wetness drains).
 		if d.state != prev_state or d.state == State.GROWING or prev_wet != now_wet:
 			dirty.append(cell)
 	for cell in dirty:
@@ -143,7 +146,7 @@ func can_use_tool(cell: Vector2i, tool_id: String) -> bool:
 	match tool_id:
 		"shovel":
 			# Shovel requires the cell *and* all 4 cardinal neighbors to be
-			# dirt on FarmTiles. Patch-edge cells are dirt-to-grass terrain
+			# dirt on TerrainOverlay. Patch-edge cells are dirt-to-grass terrain
 			# transitions in the artwork — making them farm tiles would
 			# leave a half-grass half-farm visual stuck under the overlay.
 			return s == State.EMPTY and _is_interior_dirt(cell)
@@ -204,19 +207,15 @@ func apply_rain_to_all() -> void:
 # ---- Internals ----
 
 func _is_farmable(cell: Vector2i) -> bool:
-	# Farmable = the FarmTiles cell is dirt. The dirt is never overwritten,
+	# Farmable = the TerrainOverlay cell is dirt. The dirt is never overwritten,
 	# so this stays true across the full shovel → seed → grow → harvest
 	# cycle. Other terrains (grass, sand, stone, etc.) are rejected so the
 	# reticle and tile_at handle don't pretend they're farmable.
-	return _is_dirt(cell)
+	return _query != null and _query.is_dirt(cell)
 
 
 func _is_dirt(cell: Vector2i) -> bool:
-	if _farm_tiles == null:
-		return false
-	var data := _farm_tiles.get_cell_tile_data(cell)
-	# `dirt` lives in terrain set 0, terrain 6 in craftland_tileset.tres.
-	return data != null and data.terrain_set == 0 and data.terrain == 6
+	return _query != null and _query.is_dirt(cell)
 
 
 const _CARDINAL_OFFSETS: Array[Vector2i] = [
@@ -278,7 +277,7 @@ func _render_cell(cell: Vector2i) -> void:
 
 
 # Repaint the TilledOverlay with farm_dirt / farm_dirt_wet above the
-# (unchanged) FarmTiles dirt. Strategy:
+# (unchanged) TerrainOverlay dirt. Strategy:
 #   1. Bitmask the entire tilled region (dry + wet) as farm_dirt so the
 #      whole patch shares one continuous bitmask shape — neighbors don't
 #      see seams across wet/dry boundaries.
@@ -320,7 +319,7 @@ func _state_to_source(d: FarmCellData) -> int:
 		State.EMPTY:
 			return -1
 		State.HOLE:
-			# No decoration — the FarmTiles repaint to farm_dirt conveys the
+			# No decoration — the TilledOverlay repaint to farm_dirt conveys the
 			# tilled state. SRC_HOLE is gone.
 			return -1
 		State.SEEDED, State.WATERED:

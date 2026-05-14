@@ -18,6 +18,22 @@ in shape — closed-loop spec, state machine, deferrals, changelog.
 
 ---
 
+## In plain language
+
+Walk to the patch of gray ground east of the farm, click on it with
+your pickaxe, and ore pops out. No timers, no decay, no breaking the
+pickaxe — just keep swinging until you've got what you need. Three
+drops at fixed odds: mostly rock, some iron, occasionally copper.
+Where farming is the *tend-during-growth* loop that pulls you back
+every minute, mining is the *go-for-a-walk-and-grind* loop,
+intentionally chill. Shipped today; this doc covers the design choices
+and what's been deferred (charge mining, tool tiers, separate biomes,
+rare veins).
+
+![Mining patch (5×4 stone tiles east of farm). Each pickaxe swing rolls the drop table: 70% rock, 20% iron ore, 10% copper ore. No depletion, no decay, no breaks.](images/mining-hero.svg)
+
+---
+
 ## 1. Why mining is the second loop
 
 Per `GDD.md` §1: v1 trims 浪漫庄园's nine skill trees down to **two —
@@ -57,7 +73,7 @@ respawn — the ground is just always there to be mined.
 | Question | Pick |
 |---|---|
 | Vein granularity | Region of N×M contiguous tiles share one drop table |
-| Vein types in v1 spike | One mixed vein type (rock 70% / iron 20% / copper 10%) |
+| Vein types in v1 spike | One mixed vein type (`rock` 70% / `iron_ore` 20% / `copper_ore` 10%) |
 | Depletion | None — unlimited swings on the same tile |
 | Drop count per swing | Exactly +1 of one ore type |
 | Pacing | None in v1 — pickaxe forever, attendance-free |
@@ -99,14 +115,14 @@ no game.
 
 **Spec:**
 - `MiningTile.use_tool("pickaxe")` → returns drop ore-id string
-  (`"rock"`, `"iron"`, or `"copper"`) based on a weighted random roll
-  against the vein's drop table
+  (`"rock"`, `"iron_ore"`, or `"copper_ore"`) based on a weighted
+  random roll against the vein's drop table
 - All non-pickaxe tools on mining tiles → no-op (return `""`)
-- Player adds three counters: `rock`, `iron`, `copper`. Single signal
-  `ore_changed(ore_id, count)` fires on each drop
+- Player adds three counters: `rock`, `iron_ore`, `copper_ore`.
+  Single signal `ore_changed(ore_id, count)` fires on each drop
 
 **Implementation:** drop table lives on `MiningField` as
-`DROP_TABLE = { "rock": 0.7, "iron": 0.2, "copper": 0.1 }`. `MiningTile.use_tool`
+`DROP_TABLE = { "rock": 0.7, "iron_ore": 0.2, "copper_ore": 0.1 }`. `MiningTile.use_tool`
 defers to `field.roll_drop()`. Player listens, increments the right
 counter, emits signal.
 
@@ -125,7 +141,7 @@ loop isn't readable.
 ```mermaid
 stateDiagram-v2
     [*] --> MINEABLE
-    MINEABLE --> MINEABLE : pickaxe → +1 (rock | iron | copper)
+    MINEABLE --> MINEABLE : pickaxe → +1 (rock | iron_ore | copper_ore)
 ```
 
 There's no other state — the loop is just "swing → drop → swing →
@@ -178,9 +194,9 @@ Three tiers considered:
 
 | Vein type | Drop table sketch | Tool gate |
 |---|---|---|
-| **Stone vein** | rock 95% / iron 5% / copper 0% | Wood pickaxe |
-| **Iron vein** | rock 30% / iron 65% / copper 5% | Copper pickaxe |
-| **Copper vein** | rock 20% / iron 30% / copper 50% | Iron pickaxe |
+| **Stone vein** | `rock` 95% / `iron_ore` 5% / `copper_ore` 0% | Wood pickaxe |
+| **Iron vein** | `rock` 30% / `iron_ore` 65% / `copper_ore` 5% | Copper pickaxe |
+| **Copper vein** | `rock` 20% / `iron_ore` 30% / `copper_ore` 50% | Iron pickaxe |
 
 **Strategic effect when this lands:**
 - Tool-tier gate creates a natural progression curve
@@ -202,8 +218,8 @@ doc). Top entries are the next mining mechanics after Steps 1-3 ship.
 
 | Priority | Mechanic | Value | Complexity | Notes |
 |---|---|---|---|---|
-| ⭐⭐⭐ | Multi-vein tiers (§5) | Progression curve | Medium | Wait for crafting/build sink first |
-| ⭐⭐⭐ | Pickaxe tier upgrades | Tool progression | Medium | Pairs with multi-vein |
+| ⭐⭐⭐ | Pickaxe tier upgrades | Tool progression | Medium | ✅ Spec'd in `FORGE_DESIGN.md` — stone → iron via ⭐-gated multi-input recipe at a placeable forge |
+| ⭐⭐⭐ | Multi-vein tiers (§5) | Progression curve | Medium | Crafting sink exists now (`FORGE_DESIGN.md`); iron pickaxe wants its own vein. Pair this work with forge Step 1 — see `FORGE_DESIGN.md` §6 Q1 |
 | ⭐⭐ | Separate mine biome | GDD intent | Medium | Scene transition + new map |
 | ⭐⭐ | Day/night gating on mines | "Mines lock at night" (GDD §3) | Low | Hooks into Day/night cycle |
 | ⭐⭐ | Hot-spot tiles within a vein | Reward exploration of the patch | Low | One tile in the vein has +50% rare-drop chance |
@@ -212,7 +228,7 @@ doc). Top entries are the next mining mechanics after Steps 1-3 ship.
 | ⭐ | Streak / combo system | Tactile rhythm | Low | Every Nth swing crits |
 | ⭐ | Cave generation + depth | Stardew descent | High | Combat-adjacent; post-v1 |
 | **DEFERRED** | Tile depletion + respawn | Constrains pacing | Medium | Rejected this pass — user wants unlimited |
-| **DEFERRED** | Pickaxe durability | Maintenance loop | Medium | Wrong vibe — chore-heavy |
+| **DEFERRED** | Pickaxe durability (decay-toward-broken) | Maintenance loop | Medium | Wrong vibe — chore-heavy. Note: ⭐ *wear-toward-upgradeable* is the chosen alternative and ships via `FORGE_DESIGN.md` — same wear-with-use mechanic, opposite emotional valence (gating an upgrade, not gating a repair chore) |
 | **DEFERRED** | Falling rocks / cave-ins | Tension | Medium | Wrong vibe — chill direction |
 | **DEFERRED** | Drilling automation | Scales output | High | Defer until output economy stress-tests |
 
@@ -305,3 +321,4 @@ roadmap.
 | 2026-05-09 | **Mining model rewritten** to terrain-based veins after design pass. Picks: terrain (not objects), region veins (not per-tile), one mixed vein type, no depletion, +1 drop per swing, three ore types (rock/iron/copper). All previous "rock + crack + respawn" code retired. New design in §2 Steps 1-3 above. |
 | 2026-05-09 | **Closed loop §2 Steps 1–3 SHIPPED** under the new model. `MiningField.gd` + `MiningTile.gd` + 3-ore HUD + reticle update. Player.ore = `{rock, iron, copper}`, `ore_changed(ore_id, count)` signal. 9 new mining tests (27/27 total) including 2000-swing distribution check + 200-swing no-depletion check. `mining_demo.gd` rewritten with 4 scenarios. `OreRock.gd`/`Quarry.gd`/crack PNGs deleted. |
 | 2026-05-09 | **浪漫庄园 reference comparison** (§9 added) and **drop-on-ground decision committed** as a cross-cutting system. Auto-credit replaced with `DROP_SYSTEM.md` ground-drop + 60s pickup pattern in the next impl pass. Mining drops, farming harvest, and future gathering loops all share the same Drop/pickup mechanic. Charge mining (蓄力) + pickaxe tiers + NPC shop deferred until economy lands. |
+| 2026-05-10 | **Item ID rename (codex review fix).** Spec now uses `iron_ore` / `copper_ore` everywhere instead of bare `iron` / `copper`. Aligns with `FORGE_DESIGN.md` recipe inputs and `DROP_SYSTEM.md` `ItemDef` examples. Drop table keys, `MiningTile.use_tool` return values, Player counter names, and §5 multi-vein percentages all updated. **Implementation migration pending** — shipped code from 2026-05-09 still uses the old IDs; rename lands as part of the forge implementation pass. Historical changelog entries for shipped state are preserved as-is (point-in-time records). |

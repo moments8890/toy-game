@@ -36,8 +36,15 @@ var tool_uses: Dictionary = {}
 func _ready() -> void:
 	max_energy = Tuning.energy_max
 	energy = max_energy
-	# Defer the initial signal so HUD has had a chance to subscribe.
-	call_deferred("emit_signal", "energy_changed", energy, max_energy)
+	# Defer initial-signal emit via method (reads current state at emit time,
+	# not captured args at deferral time) so SaveManager.from_save_dict can
+	# override before the signal fires. Required by save system v1.
+	call_deferred("_emit_initial_signals")
+
+
+func _emit_initial_signals() -> void:
+	energy_changed.emit(energy, max_energy)
+	gold_changed.emit(gold)
 
 
 # Try to spend `cost` energy. Returns true on success (energy reduced),

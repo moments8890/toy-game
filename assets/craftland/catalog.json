@@ -1,231 +1,2333 @@
 {
-  "tileSize": 48,
-  "sheets": {
-    "main": { "path": "assets/craftland/terrain/CL_MainLev.png", "cols": 64, "rows": 62 },
-    "crops": { "path": "assets/craftland/terrain/CL_Crops_Mining.png", "cols": 46, "rows": 35 },
-    "buildings": { "path": "assets/craftland/terrain/CL_Buildings.png", "cols": 35, "rows": 41 },
-    "crafting": { "path": "assets/craftland/terrain/CL_Crafting.png", "cols": 29, "rows": 15 },
-    "town": { "path": "assets/craftland/town/CLT_Terrain.png", "cols": 37, "rows": 19 },
-    "townHouses": { "path": "assets/craftland/town/CLT_Houses.png", "cols": 72, "rows": 69 },
-    "animals": { "path": "assets/craftland/animals/Animals.png", "cols": 24, "rows": 18 }
+  "apple_seed": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
   },
-
-  "_comment": "Coordinates are 0-indexed (row, col) in the 48x48 grid of each sheet",
-
-  "terrain": {
-    "_comment": "=== GRASS (CL_MainLev) — autotile groups at top-left ===",
-    "grass_cliff_tl":      { "sheet": "main", "row": 0, "col": 0 },
-    "grass_cliff_top":     { "sheet": "main", "row": 0, "col": 1 },
-    "grass_cliff_tr":      { "sheet": "main", "row": 0, "col": 2 },
-    "grass_cliff_left":    { "sheet": "main", "row": 1, "col": 0 },
-    "grass_cliff_center":  { "sheet": "main", "row": 1, "col": 1 },
-    "grass_cliff_right":   { "sheet": "main", "row": 1, "col": 2 },
-    "grass_cliff_bl":      { "sheet": "main", "row": 2, "col": 0 },
-    "grass_cliff_bottom":  { "sheet": "main", "row": 2, "col": 1 },
-    "grass_cliff_br":      { "sheet": "main", "row": 2, "col": 2 },
-
-    "_comment2": "Inner corners for grass-cliff transitions",
-    "grass_cliff_inner_tl": { "sheet": "main", "row": 0, "col": 4 },
-    "grass_cliff_inner_tr": { "sheet": "main", "row": 0, "col": 6 },
-    "grass_cliff_inner_bl": { "sheet": "main", "row": 2, "col": 4 },
-    "grass_cliff_inner_br": { "sheet": "main", "row": 2, "col": 6 },
-
-    "_comment3": "=== SAND/DIRT (CL_MainLev) — second autotile group ===",
-    "sand_cliff_tl":      { "sheet": "main", "row": 0, "col": 8 },
-    "sand_cliff_top":     { "sheet": "main", "row": 0, "col": 9 },
-    "sand_cliff_tr":      { "sheet": "main", "row": 0, "col": 10 },
-    "sand_cliff_left":    { "sheet": "main", "row": 1, "col": 8 },
-    "sand_cliff_center":  { "sheet": "main", "row": 1, "col": 9 },
-    "sand_cliff_right":   { "sheet": "main", "row": 1, "col": 10 },
-    "sand_cliff_bl":      { "sheet": "main", "row": 2, "col": 8 },
-    "sand_cliff_bottom":  { "sheet": "main", "row": 2, "col": 9 },
-    "sand_cliff_br":      { "sheet": "main", "row": 2, "col": 10 },
-
-    "_comment4": "=== FILL TILES (CL_MainLev mid-right) — large solid areas ===",
-    "grass_fill_bright":  { "sheet": "main", "row": 4, "col": 34 },
-    "grass_fill_olive":   { "sheet": "main", "row": 4, "col": 36 },
-    "grass_fill_dark":    { "sheet": "main", "row": 6, "col": 34 },
-    "dirt_fill":          { "sheet": "main", "row": 6, "col": 36 },
-    "sand_fill":          { "sheet": "main", "row": 4, "col": 32 },
-
-    "_comment5": "=== GRASS-DIRT TRANSITION (mid-right area) — 3x3 autotile ===",
-    "grass_dirt_tl":      { "sheet": "main", "row": 2, "col": 32 },
-    "grass_dirt_top":     { "sheet": "main", "row": 2, "col": 33 },
-    "grass_dirt_tr":      { "sheet": "main", "row": 2, "col": 34 },
-    "grass_dirt_left":    { "sheet": "main", "row": 3, "col": 32 },
-    "grass_dirt_center":  { "sheet": "main", "row": 3, "col": 33 },
-    "grass_dirt_right":   { "sheet": "main", "row": 3, "col": 34 },
-    "grass_dirt_bl":      { "sheet": "main", "row": 4, "col": 32 },
-    "grass_dirt_bottom":  { "sheet": "main", "row": 4, "col": 33 },
-    "grass_dirt_br":      { "sheet": "main", "row": 4, "col": 34 },
-
-    "_comment6": "=== STONE PATH (mid-right) ===",
-    "stone_path_tl":      { "sheet": "main", "row": 2, "col": 38 },
-    "stone_path_top":     { "sheet": "main", "row": 2, "col": 39 },
-    "stone_path_tr":      { "sheet": "main", "row": 2, "col": 40 },
-    "stone_path_left":    { "sheet": "main", "row": 3, "col": 38 },
-    "stone_path_center":  { "sheet": "main", "row": 3, "col": 39 },
-    "stone_path_right":   { "sheet": "main", "row": 3, "col": 40 },
-    "stone_path_bl":      { "sheet": "main", "row": 4, "col": 38 },
-    "stone_path_bottom":  { "sheet": "main", "row": 4, "col": 39 },
-    "stone_path_br":      { "sheet": "main", "row": 4, "col": 40 },
-
-    "_comment7": "=== WATER (CL_MainLev bottom section) ===",
-    "water_fill":         { "sheet": "main", "row": 52, "col": 14 },
-    "water_shore_tl":     { "sheet": "main", "row": 47, "col": 0 },
-    "water_shore_top":    { "sheet": "main", "row": 47, "col": 1 },
-    "water_shore_tr":     { "sheet": "main", "row": 47, "col": 2 },
-    "water_shore_left":   { "sheet": "main", "row": 48, "col": 0 },
-    "water_shore_right":  { "sheet": "main", "row": 48, "col": 2 },
-    "water_shore_bl":     { "sheet": "main", "row": 49, "col": 0 },
-    "water_shore_bottom": { "sheet": "main", "row": 49, "col": 1 },
-    "water_shore_br":     { "sheet": "main", "row": 49, "col": 2 },
-
-    "_comment8": "=== DECOR — grass details ===",
-    "grass_tuft_1":       { "sheet": "main", "row": 15, "col": 24 },
-    "grass_tuft_2":       { "sheet": "main", "row": 15, "col": 25 },
-    "grass_flower_1":     { "sheet": "main", "row": 15, "col": 26 }
+  "apple": {
+    "x": 0,
+    "y": 48,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
   },
-
-  "farming": {
-    "_comment": "=== CROPS (CL_Crops_Mining right side) — growth stages on soil ===",
-    "_comment2": "Row 0-7 cols 19-45 area has crop growth sequences",
-    "_comment3": "Each crop: seed icon, plant stages (3-5), harvest item",
-
-    "soil_tilled":        { "sheet": "crops", "row": 0, "col": 19 },
-    "soil_watered":       { "sheet": "crops", "row": 0, "col": 20 },
-
-    "wheat_stage1":       { "sheet": "crops", "row": 0, "col": 21 },
-    "wheat_stage2":       { "sheet": "crops", "row": 0, "col": 22 },
-    "wheat_stage3":       { "sheet": "crops", "row": 0, "col": 23 },
-    "wheat_stage4":       { "sheet": "crops", "row": 0, "col": 24 },
-    "wheat_ready":        { "sheet": "crops", "row": 0, "col": 25 },
-
-    "corn_stage1":        { "sheet": "crops", "row": 1, "col": 21 },
-    "corn_stage2":        { "sheet": "crops", "row": 1, "col": 22 },
-    "corn_stage3":        { "sheet": "crops", "row": 1, "col": 23 },
-    "corn_stage4":        { "sheet": "crops", "row": 1, "col": 24 },
-    "corn_ready":         { "sheet": "crops", "row": 1, "col": 25 },
-
-    "tomato_stage1":      { "sheet": "crops", "row": 2, "col": 21 },
-    "tomato_stage2":      { "sheet": "crops", "row": 2, "col": 22 },
-    "tomato_stage3":      { "sheet": "crops", "row": 2, "col": 23 },
-    "tomato_ready":       { "sheet": "crops", "row": 2, "col": 24 },
-
-    "carrot_stage1":      { "sheet": "crops", "row": 3, "col": 21 },
-    "carrot_stage2":      { "sheet": "crops", "row": 3, "col": 22 },
-    "carrot_stage3":      { "sheet": "crops", "row": 3, "col": 23 },
-    "carrot_ready":       { "sheet": "crops", "row": 3, "col": 24 },
-
-    "cabbage_stage1":     { "sheet": "crops", "row": 4, "col": 21 },
-    "cabbage_stage2":     { "sheet": "crops", "row": 4, "col": 22 },
-    "cabbage_stage3":     { "sheet": "crops", "row": 4, "col": 23 },
-    "cabbage_ready":      { "sheet": "crops", "row": 4, "col": 24 },
-
-    "pumpkin_stage1":     { "sheet": "crops", "row": 5, "col": 21 },
-    "pumpkin_stage2":     { "sheet": "crops", "row": 5, "col": 22 },
-    "pumpkin_stage3":     { "sheet": "crops", "row": 5, "col": 23 },
-    "pumpkin_ready":      { "sheet": "crops", "row": 5, "col": 24 }
+  "apple_tree_planted": {
+    "x": 48,
+    "y": 0,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
   },
-
-  "trees": {
-    "_comment": "=== TREES (CL_Crops_Mining bottom half) — multi-tile ===",
-    "_comment2": "Trees span 2-4 tiles. Anchor = bottom-center tile.",
-    "oak_small":   { "sheet": "crops", "row": 20, "col": 2, "width": 2, "height": 2 },
-    "oak_medium":  { "sheet": "crops", "row": 20, "col": 4, "width": 2, "height": 3 },
-    "oak_large":   { "sheet": "crops", "row": 19, "col": 6, "width": 3, "height": 4 },
-    "pine_small":  { "sheet": "crops", "row": 20, "col": 12, "width": 1, "height": 2 },
-    "pine_medium": { "sheet": "crops", "row": 19, "col": 14, "width": 2, "height": 3 },
-    "pine_large":  { "sheet": "crops", "row": 18, "col": 16, "width": 3, "height": 4 },
-    "stump":       { "sheet": "crops", "row": 22, "col": 8, "width": 1, "height": 1 }
+  "apple_tree_growing_1": {
+    "x": 0,
+    "y": 96,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
   },
-
-  "objects": {
-    "_comment": "=== ROCKS, LOGS (CL_Crops_Mining bottom-right) ===",
-    "rock_small":     { "sheet": "crops", "row": 32, "col": 18, "width": 1, "height": 1 },
-    "rock_medium":    { "sheet": "crops", "row": 32, "col": 19, "width": 1, "height": 1 },
-    "rock_large":     { "sheet": "crops", "row": 33, "col": 18, "width": 2, "height": 1 },
-    "log_1":          { "sheet": "crops", "row": 31, "col": 14, "width": 1, "height": 1 },
-    "log_2":          { "sheet": "crops", "row": 31, "col": 15, "width": 1, "height": 1 },
-    "weed_1":         { "sheet": "crops", "row": 17, "col": 35 },
-    "weed_2":         { "sheet": "crops", "row": 17, "col": 36 },
-
-    "_comment2": "=== TOOLS (CL_Crops_Mining) ===",
-    "tool_hoe":       { "sheet": "crops", "row": 9, "col": 22 },
-    "tool_watering":  { "sheet": "crops", "row": 9, "col": 23 },
-    "tool_axe":       { "sheet": "crops", "row": 9, "col": 24 },
-    "tool_pickaxe":   { "sheet": "crops", "row": 9, "col": 25 },
-
-    "_comment3": "=== FENCES (CL_MainLev) ===",
-    "fence_h":        { "sheet": "main", "row": 24, "col": 4 },
-    "fence_v":        { "sheet": "main", "row": 24, "col": 5 },
-    "fence_corner":   { "sheet": "main", "row": 24, "col": 6 },
-    "fence_end":      { "sheet": "main", "row": 24, "col": 7 }
+  "apple_tree_growing_2": {
+    "x": 48,
+    "y": 48,
+    "w": 48,
+    "h": 144,
+    "sheet": "terrain/CL_Crops_Mining.png"
   },
-
-  "buildings": {
-    "_comment": "=== BUILDINGS (CL_Buildings) — modular pieces ===",
-    "_comment2": "Houses are assembled from roof + wall + door + window tiles",
-    "roof_tl":        { "sheet": "buildings", "row": 0, "col": 0 },
-    "roof_top":       { "sheet": "buildings", "row": 0, "col": 1 },
-    "roof_tr":        { "sheet": "buildings", "row": 0, "col": 4 },
-    "wall_wood":      { "sheet": "buildings", "row": 10, "col": 0 },
-    "wall_brick":     { "sheet": "buildings", "row": 10, "col": 4 },
-    "wall_stone":     { "sheet": "buildings", "row": 10, "col": 8 },
-    "door_wood":      { "sheet": "buildings", "row": 6, "col": 3 },
-    "window_wood":    { "sheet": "buildings", "row": 6, "col": 5 },
-
-    "_comment3": "=== FURNITURE (CL_Buildings bottom + CL_Crafting) ===",
-    "barrel":         { "sheet": "buildings", "row": 37, "col": 2 },
-    "crate":          { "sheet": "buildings", "row": 37, "col": 4 },
-    "pot":            { "sheet": "buildings", "row": 37, "col": 6 }
+  "apple_tree_growing_3": {
+    "x": 96,
+    "y": 0,
+    "w": 144,
+    "h": 192,
+    "sheet": "terrain/CL_Crops_Mining.png"
   },
-
-  "animals": {
-    "_comment": "=== ANIMALS (Animals.png) — walk animations ===",
-    "_comment2": "Each animal: 2 rows (front/side), 10 cols (walk + idle frames)",
-    "duck_brown_walk":    { "sheet": "animals", "row": 0, "col": 0, "frames": 6 },
-    "duck_green_walk":    { "sheet": "animals", "row": 4, "col": 0, "frames": 6 },
-    "chicken_brown_walk": { "sheet": "animals", "row": 8, "col": 0, "frames": 6 },
-    "chicken_pink_walk":  { "sheet": "animals", "row": 10, "col": 0, "frames": 6 },
-    "rabbit_brown_walk":  { "sheet": "animals", "row": 12, "col": 0, "frames": 6 },
-    "rabbit_gold_walk":   { "sheet": "animals", "row": 14, "col": 0, "frames": 6 },
-    "rabbit_white_walk":  { "sheet": "animals", "row": 16, "col": 0, "frames": 6 }
+  "apple_tree_growing_4": {
+    "x": 240,
+    "y": 0,
+    "w": 144,
+    "h": 192,
+    "sheet": "terrain/CL_Crops_Mining.png"
   },
-
-  "autotileGroups": {
-    "_comment": "=== AUTOTILE GROUPS — for AI map compiler ===",
-    "_comment2": "AI places semantic terrain type, compiler resolves edges",
-    "grass_on_cliff": {
-      "sheet": "main",
-      "fill": "grass_cliff_center",
-      "edges": {
-        "tl": "grass_cliff_tl", "top": "grass_cliff_top", "tr": "grass_cliff_tr",
-        "left": "grass_cliff_left", "right": "grass_cliff_right",
-        "bl": "grass_cliff_bl", "bottom": "grass_cliff_bottom", "br": "grass_cliff_br"
-      },
-      "innerCorners": {
-        "tl": "grass_cliff_inner_tl", "tr": "grass_cliff_inner_tr",
-        "bl": "grass_cliff_inner_bl", "br": "grass_cliff_inner_br"
-      }
-    },
-    "grass_on_dirt": {
-      "sheet": "main",
-      "fill": "grass_dirt_center",
-      "edges": {
-        "tl": "grass_dirt_tl", "top": "grass_dirt_top", "tr": "grass_dirt_tr",
-        "left": "grass_dirt_left", "right": "grass_dirt_right",
-        "bl": "grass_dirt_bl", "bottom": "grass_dirt_bottom", "br": "grass_dirt_br"
-      }
-    },
-    "water_shore": {
-      "sheet": "main",
-      "fill": "water_fill",
-      "edges": {
-        "tl": "water_shore_tl", "top": "water_shore_top", "tr": "water_shore_tr",
-        "left": "water_shore_left", "right": "water_shore_right",
-        "bl": "water_shore_bl", "bottom": "water_shore_bottom", "br": "water_shore_br"
-      }
-    }
+  "apple_tree_growing_5": {
+    "x": 384,
+    "y": 0,
+    "w": 144,
+    "h": 192,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "apple_tree_growing_6": {
+    "x": 528,
+    "y": 0,
+    "w": 144,
+    "h": 192,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "apple_tree_mature": {
+    "x": 672,
+    "y": 0,
+    "w": 144,
+    "h": 192,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "apple_tree_harvested": {
+    "x": 816,
+    "y": 0,
+    "w": 144,
+    "h": 192,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "apple_trunk": {
+    "x": 960,
+    "y": 96,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cherry_seed": {
+    "x": 0,
+    "y": 192,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cherry": {
+    "x": 0,
+    "y": 240,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cherry_tree_planted": {
+    "x": 48,
+    "y": 192,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cherry_tree_growing_1": {
+    "x": 0,
+    "y": 288,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cherry_tree_growing_2": {
+    "x": 48,
+    "y": 240,
+    "w": 48,
+    "h": 144,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cherry_tree_growing_3": {
+    "x": 96,
+    "y": 192,
+    "w": 144,
+    "h": 192,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cherry_tree_growing_4": {
+    "x": 240,
+    "y": 192,
+    "w": 144,
+    "h": 192,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cherry_tree_growing_5": {
+    "x": 384,
+    "y": 192,
+    "w": 144,
+    "h": 192,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cherry_tree_growing_6": {
+    "x": 528,
+    "y": 192,
+    "w": 144,
+    "h": 192,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cherry_tree_mature": {
+    "x": 672,
+    "y": 192,
+    "w": 144,
+    "h": 192,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cherry_tree_harvested": {
+    "x": 816,
+    "y": 192,
+    "w": 144,
+    "h": 192,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cherry_trunk": {
+    "x": 960,
+    "y": 288,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "plum_seed": {
+    "x": 0,
+    "y": 432,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "plum": {
+    "x": 0,
+    "y": 480,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "plum_tree_planted": {
+    "x": 48,
+    "y": 432,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "plum_tree_growing_1": {
+    "x": 0,
+    "y": 528,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "plum_tree_growing_2": {
+    "x": 48,
+    "y": 480,
+    "w": 48,
+    "h": 144,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "plum_tree_growing_3": {
+    "x": 96,
+    "y": 432,
+    "w": 144,
+    "h": 192,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "plum_tree_growing_4": {
+    "x": 240,
+    "y": 384,
+    "w": 144,
+    "h": 240,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "plum_tree_growing_5": {
+    "x": 384,
+    "y": 384,
+    "w": 144,
+    "h": 240,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "plum_tree_growing_6": {
+    "x": 528,
+    "y": 384,
+    "w": 144,
+    "h": 240,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "plum_tree_mature": {
+    "x": 672,
+    "y": 384,
+    "w": 144,
+    "h": 240,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "plum_tree_harvested": {
+    "x": 816,
+    "y": 384,
+    "w": 144,
+    "h": 240,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "plum_trunk": {
+    "x": 960,
+    "y": 528,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pear_seed": {
+    "x": 0,
+    "y": 672,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pear": {
+    "x": 0,
+    "y": 720,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pear_tree_planted": {
+    "x": 48,
+    "y": 672,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pear_tree_growing_1": {
+    "x": 0,
+    "y": 768,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pear_tree_growing_2": {
+    "x": 48,
+    "y": 720,
+    "w": 48,
+    "h": 144,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pear_tree_growing_3": {
+    "x": 96,
+    "y": 672,
+    "w": 144,
+    "h": 192,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pear_tree_growing_4": {
+    "x": 240,
+    "y": 624,
+    "w": 144,
+    "h": 240,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pear_tree_growing_5": {
+    "x": 384,
+    "y": 624,
+    "w": 144,
+    "h": 240,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pear_tree_growing_6": {
+    "x": 528,
+    "y": 624,
+    "w": 144,
+    "h": 240,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pear_tree_mature": {
+    "x": 672,
+    "y": 624,
+    "w": 144,
+    "h": 240,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pear_tree_harvested": {
+    "x": 816,
+    "y": 624,
+    "w": 144,
+    "h": 240,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pear_trunk": {
+    "x": 960,
+    "y": 768,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "apple_basket": {
+    "x": 960,
+    "y": 0,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cherry_basket": {
+    "x": 960,
+    "y": 192,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "plum_basket": {
+    "x": 960,
+    "y": 432,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pear_basket": {
+    "x": 960,
+    "y": 672,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_round_seed": {
+    "x": 0,
+    "y": 912,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_round_planted": {
+    "x": 48,
+    "y": 912,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_round_growing_1": {
+    "x": 0,
+    "y": 1056,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_round_growing_2": {
+    "x": 48,
+    "y": 1056,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_round_growing_3": {
+    "x": 96,
+    "y": 1008,
+    "w": 144,
+    "h": 144,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_round_growing_4": {
+    "x": 240,
+    "y": 960,
+    "w": 144,
+    "h": 192,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_round_growing_5": {
+    "x": 384,
+    "y": 912,
+    "w": 144,
+    "h": 240,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_round_stump": {
+    "x": 528,
+    "y": 1056,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_slim_seed": {
+    "x": 0,
+    "y": 1200,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_slim_planted": {
+    "x": 48,
+    "y": 1200,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_slim_growing_1": {
+    "x": 0,
+    "y": 1296,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_slim_growing_2": {
+    "x": 48,
+    "y": 1296,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_slim_growing_3": {
+    "x": 144,
+    "y": 1248,
+    "w": 48,
+    "h": 144,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_slim_growing_4": {
+    "x": 240,
+    "y": 1200,
+    "w": 144,
+    "h": 192,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_slim_growing_5": {
+    "x": 384,
+    "y": 1152,
+    "w": 144,
+    "h": 240,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_slim_stump": {
+    "x": 528,
+    "y": 1296,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_big_seed": {
+    "x": 0,
+    "y": 1488,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_big_planted": {
+    "x": 48,
+    "y": 1488,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_big_growing_1": {
+    "x": 0,
+    "y": 1584,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_big_growing_2": {
+    "x": 48,
+    "y": 1584,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_big_growing_3": {
+    "x": 144,
+    "y": 1536,
+    "w": 48,
+    "h": 144,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_big_growing_4": {
+    "x": 240,
+    "y": 1440,
+    "w": 144,
+    "h": 240,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_big_growing_5": {
+    "x": 384,
+    "y": 1392,
+    "w": 144,
+    "h": 288,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_big_stump": {
+    "x": 528,
+    "y": 1584,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pine_round_seed": {
+    "x": 624,
+    "y": 960,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pine_round_planted": {
+    "x": 672,
+    "y": 960,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pine_round_growing_1": {
+    "x": 624,
+    "y": 1056,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pine_round_growing_2": {
+    "x": 672,
+    "y": 1008,
+    "w": 48,
+    "h": 144,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pine_round_growing_3": {
+    "x": 720,
+    "y": 1008,
+    "w": 144,
+    "h": 144,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pine_round_growing_4": {
+    "x": 864,
+    "y": 960,
+    "w": 144,
+    "h": 192,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pine_round_growing_5": {
+    "x": 1008,
+    "y": 912,
+    "w": 144,
+    "h": 240,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pine_round_stump": {
+    "x": 1152,
+    "y": 1056,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pine_slim_seed": {
+    "x": 624,
+    "y": 1200,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pine_slim_planted": {
+    "x": 672,
+    "y": 1200,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pine_slim_growing_1": {
+    "x": 624,
+    "y": 1296,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pine_slim_growing_2": {
+    "x": 672,
+    "y": 1248,
+    "w": 48,
+    "h": 144,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pine_slim_growing_3": {
+    "x": 720,
+    "y": 1200,
+    "w": 144,
+    "h": 192,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pine_slim_growing_4": {
+    "x": 864,
+    "y": 1152,
+    "w": 144,
+    "h": 240,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pine_slim_growing_5": {
+    "x": 1008,
+    "y": 1152,
+    "w": 144,
+    "h": 240,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pine_slim_stump": {
+    "x": 1152,
+    "y": 1296,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_round_log": {
+    "x": 672,
+    "y": 1440,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_slim_log": {
+    "x": 672,
+    "y": 1536,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "oak_big_log": {
+    "x": 672,
+    "y": 1632,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pine_round_log": {
+    "x": 672,
+    "y": 1488,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pine_slim_log": {
+    "x": 672,
+    "y": 1584,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "wheat_seed": {
+    "x": 1056,
+    "y": 0,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "wheat_planted": {
+    "x": 1104,
+    "y": 0,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "wheat_growing_1": {
+    "x": 1056,
+    "y": 48,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "wheat_growing_2": {
+    "x": 1104,
+    "y": 48,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "wheat_growing_3": {
+    "x": 1152,
+    "y": 0,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "wheat": {
+    "x": 1248,
+    "y": 48,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "wheat_basket": {
+    "x": 1296,
+    "y": 0,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "potato_seed": {
+    "x": 1056,
+    "y": 96,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "potato_planted": {
+    "x": 1104,
+    "y": 96,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "potato_growing_1": {
+    "x": 1056,
+    "y": 144,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "potato_growing_2": {
+    "x": 1104,
+    "y": 144,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "potato_growing_3": {
+    "x": 1152,
+    "y": 96,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "potato": {
+    "x": 1248,
+    "y": 144,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "potato_basket": {
+    "x": 1296,
+    "y": 96,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "garlic_seed": {
+    "x": 1056,
+    "y": 288,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "garlic_planted": {
+    "x": 1104,
+    "y": 288,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "garlic_growing_1": {
+    "x": 1056,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "garlic_growing_2": {
+    "x": 1104,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "garlic_growing_3": {
+    "x": 1152,
+    "y": 288,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "garlic": {
+    "x": 1248,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "garlic_basket": {
+    "x": 1296,
+    "y": 288,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "tomato_seed": {
+    "x": 1344,
+    "y": 96,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "tomato_planted": {
+    "x": 1392,
+    "y": 96,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "tomato_growing_1": {
+    "x": 1344,
+    "y": 144,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "tomato_growing_2": {
+    "x": 1392,
+    "y": 144,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "tomato_growing_3": {
+    "x": 1440,
+    "y": 96,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "tomato_growing_4": {
+    "x": 1488,
+    "y": 96,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "tomato_harvested": {
+    "x": 1584,
+    "y": 96,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "tomato": {
+    "x": 1632,
+    "y": 144,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "tomato_basket": {
+    "x": 1680,
+    "y": 96,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "carrot_seed": {
+    "x": 1056,
+    "y": 480,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "carrot_planted": {
+    "x": 1104,
+    "y": 480,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "carrot_growing_1": {
+    "x": 1056,
+    "y": 528,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "carrot_growing_2": {
+    "x": 1104,
+    "y": 528,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "carrot_growing_3": {
+    "x": 1152,
+    "y": 480,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "carrot": {
+    "x": 1248,
+    "y": 528,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "carrot_basket": {
+    "x": 1296,
+    "y": 480,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cauliflower_seed": {
+    "x": 1056,
+    "y": 576,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cauliflower_planted": {
+    "x": 1104,
+    "y": 576,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cauliflower_growing_1": {
+    "x": 1056,
+    "y": 624,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cauliflower_growing_2": {
+    "x": 1104,
+    "y": 624,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cauliflower_growing_3": {
+    "x": 1152,
+    "y": 576,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cauliflower": {
+    "x": 1248,
+    "y": 624,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cauliflower_basket": {
+    "x": 1296,
+    "y": 576,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cabbage_seed": {
+    "x": 1056,
+    "y": 672,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cabbage_planted": {
+    "x": 1104,
+    "y": 672,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cabbage_growing_1": {
+    "x": 1056,
+    "y": 720,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cabbage_growing_2": {
+    "x": 1104,
+    "y": 720,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cabbage_growing_3": {
+    "x": 1152,
+    "y": 672,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cabbage": {
+    "x": 1248,
+    "y": 720,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cabbage_basket": {
+    "x": 1296,
+    "y": 672,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "onion_seed": {
+    "x": 1056,
+    "y": 192,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "onion_planted": {
+    "x": 1104,
+    "y": 192,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "onion_growing_1": {
+    "x": 1056,
+    "y": 240,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "onion_growing_2": {
+    "x": 1104,
+    "y": 240,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "onion_growing_3": {
+    "x": 1152,
+    "y": 192,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "onion": {
+    "x": 1248,
+    "y": 240,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "onion_basket": {
+    "x": 1296,
+    "y": 192,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "corn_seed": {
+    "x": 1344,
+    "y": 0,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "corn_planted": {
+    "x": 1392,
+    "y": 0,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "corn_growing_1": {
+    "x": 1344,
+    "y": 48,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "corn_growing_2": {
+    "x": 1392,
+    "y": 48,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "corn_growing_3": {
+    "x": 1440,
+    "y": 0,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "corn_growing_4": {
+    "x": 1488,
+    "y": 0,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "corn_harvested": {
+    "x": 1584,
+    "y": 0,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "corn": {
+    "x": 1632,
+    "y": 48,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "corn_basket": {
+    "x": 1680,
+    "y": 0,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "corn_withered": {
+    "x": 1632,
+    "y": 0,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "tomato_withered": {
+    "x": 1632,
+    "y": 96,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "red_pepper_seed": {
+    "x": 1344,
+    "y": 192,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "red_pepper_planted": {
+    "x": 1392,
+    "y": 192,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "red_pepper_growing_1": {
+    "x": 1344,
+    "y": 240,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "red_pepper_growing_2": {
+    "x": 1392,
+    "y": 240,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "red_pepper_growing_3": {
+    "x": 1440,
+    "y": 192,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "red_pepper_growing_4": {
+    "x": 1488,
+    "y": 192,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "red_pepper_harvested": {
+    "x": 1584,
+    "y": 192,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "red_pepper": {
+    "x": 1632,
+    "y": 240,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "red_pepper_basket": {
+    "x": 1680,
+    "y": 192,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "red_pepper_withered": {
+    "x": 1632,
+    "y": 192,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "yellow_pepper_seed": {
+    "x": 1344,
+    "y": 288,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "yellow_pepper_planted": {
+    "x": 1392,
+    "y": 288,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "yellow_pepper_growing_1": {
+    "x": 1344,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "yellow_pepper_growing_2": {
+    "x": 1392,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "yellow_pepper_growing_3": {
+    "x": 1440,
+    "y": 288,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "yellow_pepper_growing_4": {
+    "x": 1488,
+    "y": 288,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "yellow_pepper_harvested": {
+    "x": 1584,
+    "y": 288,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "yellow_pepper": {
+    "x": 1632,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "yellow_pepper_basket": {
+    "x": 1680,
+    "y": 288,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "yellow_pepper_withered": {
+    "x": 1632,
+    "y": 288,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "green_pepper_seed": {
+    "x": 1344,
+    "y": 384,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "green_pepper_planted": {
+    "x": 1392,
+    "y": 384,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "green_pepper_growing_1": {
+    "x": 1344,
+    "y": 432,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "green_pepper_growing_2": {
+    "x": 1392,
+    "y": 432,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "green_pepper_growing_3": {
+    "x": 1440,
+    "y": 384,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "green_pepper_growing_4": {
+    "x": 1488,
+    "y": 384,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "green_pepper_harvested": {
+    "x": 1584,
+    "y": 384,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "green_pepper": {
+    "x": 1632,
+    "y": 432,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "green_pepper_basket": {
+    "x": 1680,
+    "y": 384,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "green_pepper_withered": {
+    "x": 1632,
+    "y": 384,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cucumber_seed": {
+    "x": 1344,
+    "y": 480,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cucumber_planted": {
+    "x": 1392,
+    "y": 480,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cucumber": {
+    "x": 1632,
+    "y": 528,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cucumber_basket": {
+    "x": 1680,
+    "y": 480,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cucumber_withered": {
+    "x": 1632,
+    "y": 480,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "sugarcane_seed": {
+    "x": 1344,
+    "y": 576,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "sugarcane_planted": {
+    "x": 1392,
+    "y": 576,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "sugarcane_growing_1": {
+    "x": 1344,
+    "y": 624,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "sugarcane_growing_2": {
+    "x": 1392,
+    "y": 624,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "sugarcane_growing_3": {
+    "x": 1440,
+    "y": 576,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "sugarcane_growing_4": {
+    "x": 1488,
+    "y": 576,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "sugarcane_basket": {
+    "x": 1680,
+    "y": 576,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "strawberry_seed": {
+    "x": 1344,
+    "y": 672,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "strawberry_planted": {
+    "x": 1392,
+    "y": 672,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "strawberry": {
+    "x": 1632,
+    "y": 720,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "strawberry_basket": {
+    "x": 1680,
+    "y": 672,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "strawberry_withered": {
+    "x": 1632,
+    "y": 672,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "wheat_withered": {
+    "x": 1248,
+    "y": 0,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "potato_withered": {
+    "x": 1248,
+    "y": 96,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "garlic_withered": {
+    "x": 1248,
+    "y": 288,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "carrot_withered": {
+    "x": 1248,
+    "y": 480,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cauliflower_withered": {
+    "x": 1248,
+    "y": 576,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cabbage_withered": {
+    "x": 1248,
+    "y": 672,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "onion_withered": {
+    "x": 1248,
+    "y": 192,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cucumber_growing_1": {
+    "x": 1344,
+    "y": 528,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cucumber_growing_2": {
+    "x": 1392,
+    "y": 528,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cucumber_growing_3": {
+    "x": 1440,
+    "y": 528,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cucumber_growing_4": {
+    "x": 1488,
+    "y": 528,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cucumber_harvested": {
+    "x": 1584,
+    "y": 528,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "sugarcane_harvested": {
+    "x": 1584,
+    "y": 576,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "sugarcane": {
+    "x": 1584,
+    "y": 624,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "strawberry_growing_1": {
+    "x": 1344,
+    "y": 720,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "strawberry_growing_2": {
+    "x": 1392,
+    "y": 720,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "strawberry_growing_3": {
+    "x": 1440,
+    "y": 720,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "strawberry_growing_4": {
+    "x": 1488,
+    "y": 720,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "strawberry_harvested": {
+    "x": 1584,
+    "y": 720,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "watermelon_seed": {
+    "x": 1728,
+    "y": 288,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "watermelon_planted": {
+    "x": 1776,
+    "y": 288,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "watermelon_growing_1": {
+    "x": 1728,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "watermelon_growing_2": {
+    "x": 1776,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "watermelon_growing_3": {
+    "x": 1824,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "watermelon_growing_4": {
+    "x": 1872,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "watermelon_harvested": {
+    "x": 1968,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "watermelon": {
+    "x": 2016,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "watermelon_basket": {
+    "x": 2064,
+    "y": 288,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "blueberry_seed": {
+    "x": 1728,
+    "y": 384,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "blueberry_planted": {
+    "x": 1776,
+    "y": 384,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "blueberry_growing_1": {
+    "x": 1728,
+    "y": 432,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "blueberry_growing_2": {
+    "x": 1776,
+    "y": 432,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "blueberry_growing_3": {
+    "x": 1824,
+    "y": 384,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "blueberry_growing_4": {
+    "x": 1872,
+    "y": 384,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "blueberry_harvested": {
+    "x": 2016,
+    "y": 384,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "blueberry_withered": {
+    "x": 2064,
+    "y": 384,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "blueberry": {
+    "x": 2064,
+    "y": 432,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "blueberry_basket": {
+    "x": 2112,
+    "y": 384,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "grape_seed": {
+    "x": 1728,
+    "y": 0,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "grape_growing_1": {
+    "x": 1776,
+    "y": 0,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "grape_growing_2": {
+    "x": 1824,
+    "y": 0,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "grape_growing_3": {
+    "x": 1872,
+    "y": 0,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "grape_growing_4": {
+    "x": 1920,
+    "y": 0,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "grape_mature": {
+    "x": 2016,
+    "y": 0,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "grape_harvested": {
+    "x": 2064,
+    "y": 0,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "grape_withered": {
+    "x": 2112,
+    "y": 0,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "grape": {
+    "x": 2112,
+    "y": 48,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "grape_basket": {
+    "x": 2160,
+    "y": 0,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pea_seed": {
+    "x": 1728,
+    "y": 96,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pea_growing_1": {
+    "x": 1776,
+    "y": 96,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pea_growing_2": {
+    "x": 1824,
+    "y": 96,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pea_growing_3": {
+    "x": 1872,
+    "y": 96,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pea_growing_4": {
+    "x": 1920,
+    "y": 96,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pea_mature": {
+    "x": 2016,
+    "y": 96,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pea_harvested": {
+    "x": 2064,
+    "y": 96,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pea_withered": {
+    "x": 2112,
+    "y": 96,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pea": {
+    "x": 2112,
+    "y": 144,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "pea_basket": {
+    "x": 2160,
+    "y": 96,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "bean_seed": {
+    "x": 1728,
+    "y": 192,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "bean_growing_1": {
+    "x": 1776,
+    "y": 192,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "bean_growing_2": {
+    "x": 1824,
+    "y": 192,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "bean_growing_3": {
+    "x": 1872,
+    "y": 192,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "bean_growing_4": {
+    "x": 1920,
+    "y": 192,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "bean_mature": {
+    "x": 2016,
+    "y": 192,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "bean_harvested": {
+    "x": 2064,
+    "y": 192,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "bean_withered": {
+    "x": 2112,
+    "y": 192,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "bean": {
+    "x": 2112,
+    "y": 240,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "bean_basket": {
+    "x": 2160,
+    "y": 192,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "grass_fill": {
+    "x": 1536,
+    "y": 0,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "sand_fill_1": {
+    "x": 1632,
+    "y": 48,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "sand_fill_2": {
+    "x": 1680,
+    "y": 0,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "grass_sand_group": {
+    "x": 1584,
+    "y": 0,
+    "w": 192,
+    "h": 192,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "grass_on_sand_group": {
+    "x": 1776,
+    "y": 0,
+    "w": 192,
+    "h": 192,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "grass_stone_group": {
+    "x": 1968,
+    "y": 0,
+    "w": 192,
+    "h": 192,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "grass_on_stone_group": {
+    "x": 2160,
+    "y": 0,
+    "w": 192,
+    "h": 192,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "sand_stone_group": {
+    "x": 2352,
+    "y": 0,
+    "w": 192,
+    "h": 192,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "sand_on_stone_group": {
+    "x": 2544,
+    "y": 0,
+    "w": 192,
+    "h": 192,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "dirt_fill_1": {
+    "x": 1536,
+    "y": 384,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "dirt_sand_group": {
+    "x": 1584,
+    "y": 384,
+    "w": 192,
+    "h": 192,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "dirt_on_sand_group": {
+    "x": 1776,
+    "y": 384,
+    "w": 192,
+    "h": 192,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "dirt_stone_group": {
+    "x": 1968,
+    "y": 384,
+    "w": 192,
+    "h": 192,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "dirt_on_stone_group": {
+    "x": 2160,
+    "y": 384,
+    "w": 192,
+    "h": 192,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "sand2_stone_group": {
+    "x": 2352,
+    "y": 384,
+    "w": 192,
+    "h": 192,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "sand2_on_stone_group": {
+    "x": 2544,
+    "y": 384,
+    "w": 192,
+    "h": 192,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "grass_decor_0": {
+    "x": 1536,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "grass_decor_1": {
+    "x": 1584,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "grass_decor_2": {
+    "x": 1632,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "grass_decor_3": {
+    "x": 1680,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "grass_decor_4": {
+    "x": 1728,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "grass_decor_5": {
+    "x": 1776,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "grass_decor_6": {
+    "x": 1824,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "grass_decor_7": {
+    "x": 1872,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "water_sand_group": {
+    "x": 0,
+    "y": 2256,
+    "w": 192,
+    "h": 192,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "water_on_sand_group": {
+    "x": 192,
+    "y": 2256,
+    "w": 192,
+    "h": 192,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "water_sand2_group": {
+    "x": 384,
+    "y": 2256,
+    "w": 192,
+    "h": 192,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "water_on_sand2_group": {
+    "x": 576,
+    "y": 2256,
+    "w": 192,
+    "h": 192,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "water_sand3_group": {
+    "x": 768,
+    "y": 2256,
+    "w": 192,
+    "h": 192,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "water_on_sand3_group": {
+    "x": 960,
+    "y": 2256,
+    "w": 192,
+    "h": 192,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "water_fill": {
+    "x": 1536,
+    "y": 2400,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "path_plank_h": {
+    "x": 864,
+    "y": 1296,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "path_plank_v": {
+    "x": 912,
+    "y": 1296,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "path_stone_1": {
+    "x": 960,
+    "y": 1296,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "path_stone_2": {
+    "x": 1008,
+    "y": 1296,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_MainLev.png"
+  },
+  "blueberry_mature": {
+    "x": 1968,
+    "y": 384,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cabbage_mature": {
+    "x": 1200,
+    "y": 672,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "carrot_mature": {
+    "x": 1200,
+    "y": 480,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cauliflower_mature": {
+    "x": 1200,
+    "y": 576,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "corn_mature": {
+    "x": 1536,
+    "y": 0,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "cucumber_mature": {
+    "x": 1536,
+    "y": 528,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "garlic_mature": {
+    "x": 1200,
+    "y": 288,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "green_pepper_mature": {
+    "x": 1536,
+    "y": 384,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "onion_mature": {
+    "x": 1200,
+    "y": 192,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "potato_mature": {
+    "x": 1200,
+    "y": 96,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "red_pepper_mature": {
+    "x": 1536,
+    "y": 192,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "strawberry_mature": {
+    "x": 1536,
+    "y": 720,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "sugarcane_mature": {
+    "x": 1536,
+    "y": 576,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "tomato_mature": {
+    "x": 1536,
+    "y": 96,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "watermelon_mature": {
+    "x": 1920,
+    "y": 336,
+    "w": 48,
+    "h": 48,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "wheat_mature": {
+    "x": 1200,
+    "y": 0,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
+  },
+  "yellow_pepper_mature": {
+    "x": 1536,
+    "y": 288,
+    "w": 48,
+    "h": 96,
+    "sheet": "terrain/CL_Crops_Mining.png"
   }
 }

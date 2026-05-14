@@ -1,0 +1,20 @@
+[gd_scene load_steps=4 format=3 uid="uid://ch05l6gwsaj5s"]
+
+[ext_resource type="PackedScene" path="res://scenes/actors/props/WorldObject.tscn" id="1_base"]
+[ext_resource type="Script" uid="uid://cc5u85q8xiqmn" path="res://scripts/entities/Tree.gd" id="2_script"]
+
+[sub_resource type="RectangleShape2D" id="tree_trunk"]
+size = Vector2(32, 16)
+
+[node name="Tree" instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+max_health = 3
+log_count = 2
+requires_tool = "axe"
+solid_shape = SubResource("tree_trunk")
+solid_offset = Vector2(0, -8)
+
+[node name="CollisionShape2D" parent="StaticBody2D" index="0"]
+position = Vector2(0, -8)
+shape = SubResource("tree_trunk")
+disabled = false

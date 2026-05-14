@@ -1,0 +1,79 @@
+[gd_scene load_steps=8 format=4]
+
+[ext_resource type="Script" path="res://scripts/WorldRoot.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/WorldBounds.gd" id="2_bounds"]
+[ext_resource type="Script" path="res://scripts/TerrainQuery.gd" id="3_terrain_query"]
+[ext_resource type="Script" path="res://scripts/DropSpawner.gd" id="4_spawner"]
+[ext_resource type="PackedScene" path="res://scenes/actors/props/Door.tscn" id="5_door"]
+
+[node name="Town" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="WorldBounds" type="Node" parent="."]
+script = ExtResource("2_bounds")
+cols = 25
+rows = 14
+tile_size = 32
+
+[node name="Content" type="Node2D" parent="."]
+
+[node name="Background" type="ColorRect" parent="Content"]
+offset_left = -4000.0
+offset_top = -4000.0
+offset_right = 4000.0
+offset_bottom = 4000.0
+mouse_filter = 2
+color = Color(0.36, 0.55, 0.34, 1)
+
+[node name="Tiles" type="Node2D" parent="Content"]
+
+[node name="Ground" type="TileMapLayer" parent="Content/Tiles"]
+texture_filter = 1
+
+[node name="Water" type="TileMapLayer" parent="Content/Tiles"]
+texture_filter = 1
+
+[node name="TerrainOverlay" type="TileMapLayer" parent="Content/Tiles"]
+texture_filter = 1
+
+[node name="TilledOverlay" type="TileMapLayer" parent="Content/Tiles"]
+texture_filter = 1
+
+[node name="Decorations" type="TileMapLayer" parent="Content/Tiles"]
+texture_filter = 1
+
+[node name="Label" type="Label" parent="Content"]
+offset_left = 320.0
+offset_top = 32.0
+offset_right = 480.0
+offset_bottom = 64.0
+text = "TOWN"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Systems" type="Node" parent="."]
+
+[node name="TerrainQuery" type="Node" parent="Systems"]
+script = ExtResource("3_terrain_query")
+terrain_overlay_path = NodePath("../../Content/Tiles/TerrainOverlay")
+tilled_overlay_path = NodePath("../../Content/Tiles/TilledOverlay")
+
+[node name="DropSpawner" type="Node" parent="Systems"]
+script = ExtResource("4_spawner")
+drop_layer_path = NodePath("../../Actors/Drops")
+
+[node name="Actors" type="Node2D" parent="."]
+
+[node name="Drops" type="Node2D" parent="Actors" groups=["drop_layer"]]
+z_index = 4
+
+[node name="PlayerSpawn" type="Marker2D" parent="Actors"]
+position = Vector2(400, 224)
+
+[node name="PlayerSpawn_FromManor" type="Marker2D" parent="Actors"]
+position = Vector2(80, 224)
+
+[node name="Door_ToManor" parent="Actors" instance=ExtResource("5_door")]
+position = Vector2(48, 224)
+target_world = "res://scenes/maps/manor/Manor.tscn"
+target_spawn = "PlayerSpawn_FromTown"

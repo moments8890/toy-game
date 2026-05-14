@@ -18,7 +18,7 @@ const RESOLUTIONS: Array[Vector2i] = [
 	Vector2i(3200, 1800),
 ]
 
-const SettingsUIScene := preload("res://scenes/SettingsUI.tscn")
+const SettingsUIScene := preload("res://scenes/ui/SettingsUI.tscn")
 const DEFAULT_RESOLUTION := Vector2i(2560, 1440)
 
 signal applied(resolution: Vector2i, fullscreen: bool)

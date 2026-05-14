@@ -1,21 +1,29 @@
 extends Node2D
-# Validates the Craftland grass autotile by programmatically painting a blob
-# with a hole in it. If the bit setup is correct, you'll see a smooth grass
-# island with a clean indented hole. If patterns are missing, you'll see
-# Godot's empty fallback at unmatched cells.
+# Validates Craftland tileset.
+# Press B to toggle the bitmask overlay (drawn by sibling BitmaskOverlay node).
 
 const TERRAIN_SET := 0
 const GRASS_TERRAIN := 0
-
-@onready var layer: TileMapLayer = $GrassLayer
+const WATER_TERRAIN := 2
+@onready var grass: TileMapLayer = $GrassLayer
+@onready var water: TileMapLayer = $WaterLayer
 
 func _ready() -> void:
-	# Paint a 9x9 grass blob at offset (3, 3), with a 1-cell hole at (7, 7).
-	var cells: Array[Vector2i] = []
-	for y in range(3, 12):
-		for x in range(3, 12):
-			cells.append(Vector2i(x, y))
-	# Carve a 1-cell hole — exercises inner-corner tiles
-	cells.erase(Vector2i(7, 7))
-	layer.set_cells_terrain_connect(cells, TERRAIN_SET, GRASS_TERRAIN)
-	print("painted %d grass cells" % cells.size())
+	var grass_cells: Array[Vector2i] = []
+	for y in range(3, 21):
+		for x in range(3, 21):
+			grass_cells.append(Vector2i(x, y))
+	grass.set_cells_terrain_connect(grass_cells, TERRAIN_SET, GRASS_TERRAIN)
+
+	var water_cells: Array[Vector2i] = []
+	for y in range(8, 14):
+		for x in range(8, 14):
+			water_cells.append(Vector2i(x, y))
+	water.set_cells_terrain_connect(water_cells, TERRAIN_SET, WATER_TERRAIN)
+
+	if "--auto-screenshot" in OS.get_cmdline_args() or "--auto-screenshot" in OS.get_cmdline_user_args():
+		await get_tree().create_timer(0.6).timeout
+		var img := get_viewport().get_texture().get_image()
+		img.save_png("/tmp/craftland_water_demo.png")
+		print("screenshot saved")
+		get_tree().quit()

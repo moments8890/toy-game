@@ -6,10 +6,29 @@ fishing, foraging, and any future gathering loop. Sister doc to
 `FARMING_DESIGN.md` and `MINING_DESIGN.md`; both reference this for
 their output side.
 
-> **Status (2026-05-09):** 📐 Design committed (brainstorm picks
-> landed), implementation pending. Replaces the auto-credit pattern
-> that mining and farming both ship today. Decision was committed
-> after a 浪漫庄园 reference comparison (see `MINING_DESIGN.md` §9).
+> **Status (2026-05-10):** ✅ Implementation shipped. `Drop.gd` +
+> `DropSystem.gd` autoload + `ItemDef.gd` + `ItemRegistry.gd` autoload
+> + unified `Player.inventory` bag are all live. Mining + farming
+> producers route through `DropSystem.spawn`; `Drop.pickup` credits via
+> `Player.add_to_inventory`. Item ID alignment (`iron`/`copper` →
+> `iron_ore`/`copper_ore`) landed 2026-05-10 — see §8 changelog.
+
+---
+
+## In plain language
+
+Today, when you swing the pickaxe or harvest a crop, the game
+silently adds an item to your inventory. This change makes that
+physical: a rock or radish actually drops onto the ground next to
+where you swung, gently bobbing. You walk over to pick it up, or
+click on it. After 60 seconds, drops despawn. Why bother? Because
+crafting at the forge consumes real inventory items, not invisible
+counters — drops on the ground are the bridge from "produced
+something" to "now I have to carry it home." Same mechanic shared
+across mining, farming harvest, and any future gathering loop. Spec
+done, implementation pending.
+
+![Drop lifecycle: producer action spawns a drop on the ground (60s timer ring, gentle bob). Walk-over or click → +1 to inventory. Otherwise, drop despawns with no credit. Inventory feeds the forge / future crafting.](images/drop-hero.svg)
 
 ---
 
@@ -34,11 +53,19 @@ Three things this gives the player that auto-credit doesn't:
 3. **Anti-AFK pressure.** The 60s timer is gentle, but it means a
    player who walks away mid-mining loses the haul. Mining stops being
    a spreadsheet and becomes presence-required.
+4. **Crafting consumption is real.** `FORGE_DESIGN.md` recipes
+   consume actual inventory items (e.g. `rock×3 + iron_ore×3`). Auto-credit
+   would work for sell-prices but breaks the moment "craft iron pickaxe"
+   needs to debit specific stacks. Ground-drop → unified inventory is
+   the bridge between gathering loops and the crafting loop — load-bearing,
+   not presentational.
 
 It also unifies a pattern that **every gathering system shares** —
 mining, farming harvest, chopping wood, foraging, fishing eventually
-all pull from the same producer-spawns-pickup-entity shape. Building
-this once means we don't relitigate it per system.
+all pull from the same producer-spawns-pickup-entity shape, and the
+forge / crafting system on the *consumer* side reads from the same
+unified inventory. Building this once means we don't relitigate it
+per system.
 
 ---
 
@@ -135,7 +162,7 @@ chest deposit, crafting consume) — they all operate on the bag.
 
 ```gdscript
 class_name ItemDef extends Resource
-@export var id: String                  # "rock", "iron", "radish"...
+@export var id: String                  # "rock", "iron_ore", "copper_ore", "radish"...
 @export var display_name: String        # "Rock", "Iron Ore", "Radish"
 @export var sprite: Texture2D           # 16×16 drop sprite
 @export var category: String            # "ore", "crop", "wood", ...
@@ -185,7 +212,7 @@ item id to the right label.
 
 ```
 assets/items/                       — ItemDef .tres resources (designer-editable)
-  rock.tres, iron.tres, copper.tres, radish.tres, ...
+  rock.tres, iron_ore.tres, copper_ore.tres, radish.tres, ...
 
 scripts/ItemDef.gd                  — Resource class
   @export id, display_name, sprite, category, stack_size, sell_price
@@ -291,7 +318,7 @@ tiers → ItemDef gains a quality field).
 
 | Step | Notes |
 |---|---|
-| Land `ItemDef.gd` + `ItemRegistry` autoload + initial `.tres` resources | rock/iron/copper for mining, radish (or generic crop) for farming |
+| Land `ItemDef.gd` + `ItemRegistry` autoload + initial `.tres` resources | `rock`/`iron_ore`/`copper_ore` for mining, `radish` (or generic crop) for farming |
 | Land `Drop.gd` + `Drop.tscn` + `DropSystem` autoload | Spawn arc + hover bob + blink-on-expiry; Area2D walk-over + click pickup |
 | Refactor `Player` — replace `ore` + `harvested` with `inventory` dict + `inventory_changed` signal | ~30 lines on Player; HUD wiring follows |
 | Refactor `MiningTile.use_tool` to call `DropSystem.spawn` instead of returning ore-id | Removes `_apply_to_mining_tile` increment logic from Player |
@@ -312,3 +339,5 @@ tiers → ItemDef gains a quality field).
 | 2026-05-09 | Initial doc. Decision after 浪漫庄园 reference comparison: switch farming + mining + future gathering systems from auto-credit to ground-drop with 60s pickup. Implementation deferred to a follow-up pass. |
 | 2026-05-09 | **Brainstorm picks committed.** Q1: walk-over + left-click pickup (right-click context deferred). Q2: items are typed `ItemDef` Resources with central registry, not strings. Q3: unified `Player.inventory` bag; per-system dicts retired. Q4: every drop carries quantity 1 — multiple items spawn multiple drops (no "x2" badges). Q5: `Drop.owner_id` field designed in from day one for future MP, default 0 in SP. **Float animation:** spawn arc (0.35s) + continuous hover bob (1.5s period, ±2 px) + alpha blink in last 10s. |
 | 2026-05-09 | **Tuning autoload + JSON config landed.** Drop pickup lifetime + blink window read from `Tuning.drop_pickup_lifetime` / `.drop_blink_last_seconds` (defaults match spec). Tests override directly: `Tuning.drop_pickup_lifetime = 0.05` runs the expiry test in ms instead of waiting 60s. Designers can drop a `config/tuning.json` to retune without code changes; missing keys keep defaults. Same pattern applies to farming + weather constants — see `FARMING_DESIGN.md`. ENV var override deferred (not currently needed). |
+| 2026-05-10 | **Item ID alignment (codex review fix).** `ItemDef.id` examples and roadmap now use `iron_ore` / `copper_ore` instead of bare `iron` / `copper`. Brings this doc in line with `FORGE_DESIGN.md` recipe inputs and the rename in `MINING_DESIGN.md`. No mechanic changes — purely identifier hygiene to prevent registry/save/HUD drift. |
+| 2026-05-10 | **Code migration of item ID rename + status correction.** `assets/items/iron.tres` → `iron_ore.tres` (file + internal `id` field). Same for copper. Updated `MiningField.DROP_TABLE` keys, `Player.gd` inventory pre-emit list + comment, `HUD.BAG_BINDINGS`, `ItemDef.gd` example doc-comments, and 4 test cases in `tests/run_tests.gd` (drop-distribution, owner-match, single-drop expectations). 72/72 tests pass. Status callout corrected: drop system has been shipped since 2026-05-09; only the doc was stale. |

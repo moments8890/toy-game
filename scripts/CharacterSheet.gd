@@ -27,7 +27,7 @@ const SKILLS := [
 	{"id": "building",   "glyph": "⌂", "name": "建设"},
 ]
 
-const SkillRowScene := preload("res://scenes/SkillRow.tscn")
+const SkillRowScene := preload("res://scenes/ui/SkillRow.tscn")
 
 @onready var nickname_value: Label = $Panel/VB/IdentityHB/IdentityVB/NicknameRow/Value
 @onready var level_value: Label = $Panel/VB/IdentityHB/IdentityVB/LevelExpRow/LevelBadge/L
